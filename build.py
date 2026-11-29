@@ -10,6 +10,7 @@ HTML that loads instantly and keeps working on days a scheduled build doesn't ru
 Standard library only.
 """
 
+import hashlib
 import json
 import re
 import sys
@@ -90,6 +91,31 @@ def fetch(url, timeout=20):
     except Exception:
         _host_failures[host] = _host_failures.get(host, 0) + 1
         raise
+
+
+def fetch_bytes(url, timeout=30):
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "AIC-User-Agent": USER_AGENT})
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        return response.read()
+
+
+def localize_images(items):
+    """Copy each item's picture into the site, so it loads from our own address. Some museums' servers turn
+    away browsers they don't recognize; this way only the build has to get through. On failure the item
+    keeps the original address."""
+    folder = OUT / "img"
+    folder.mkdir(parents=True, exist_ok=True)
+    for item in items:
+        url = item.get("image") or ""
+        if not url.startswith("http"):
+            continue
+        name = hashlib.sha1(url.encode()).hexdigest()[:16] + ".jpg"
+        try:
+            if not (folder / name).exists():
+                (folder / name).write_bytes(fetch_bytes(url))
+            item["image"] = f"img/{name}"
+        except Exception as error:
+            note_error(f"image {url}", error)
 
 
 def fetch_json(url, timeout=30):
@@ -435,6 +461,8 @@ def build():
                 art[day.isoformat()] = work
         except Exception as error:
             note_error(f"{day} art", error)
+    OUT.mkdir(exist_ok=True)
+    localize_images(list(art.values()) + list(days.values()))
     write_page({"quotes": quotes(), "days": days, "art": art,
                 "built": datetime.now(TZ).isoformat(timespec="minutes")})
 

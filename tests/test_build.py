@@ -93,6 +93,21 @@ class FeaturedArticle(unittest.TestCase):
         self.assertIsNone(build.parse_featured(""))
 
 
+class Images(unittest.TestCase):
+    def test_failed_download_keeps_original_address(self):
+        build.fetch_bytes = lambda url, timeout=30: (_ for _ in ()).throw(OSError("blocked"))
+        item = {"image": "https://example.org/a.jpg"}
+        build.localize_images([item, {"image": ""}])
+        self.assertEqual(item["image"], "https://example.org/a.jpg")
+
+    def test_downloaded_image_is_served_locally(self):
+        build.fetch_bytes = lambda url, timeout=30: b"jpeg"
+        item = {"image": "https://example.org/b.jpg"}
+        build.localize_images([item])
+        self.assertTrue(item["image"].startswith("img/"))
+        self.assertEqual((build.OUT / item["image"]).read_bytes(), b"jpeg")
+
+
 class Page(unittest.TestCase):
     def test_script_json_cannot_close_the_script(self):
         text = build.script_json({"x": "</script><b>&"})
