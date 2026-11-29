@@ -13,6 +13,7 @@ Standard library only.
 import json
 import re
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -25,6 +26,7 @@ ROOT = Path(__file__).parent
 OUT = ROOT / "dist"
 DOMAIN = "reddit.grahamhagenah.com"
 TZ = ZoneInfo("America/New_York")
+BUILD_SECONDS = 240  # Stop fetching more days after this, so one slow source can't stall a build.
 DAYS_AHEAD = 7  # Days built in advance, so a missed scheduled build doesn't leave the page stale.
 USER_AGENT = f"reddit-home/1.0 (https://{DOMAIN}; a personal homepage)"
 
@@ -262,8 +264,20 @@ def pick_poem(poems, seed):
             "source": "PoetryDB"}
 
 
+_poem_list = []
+
+
 def poem(seed):
-    return pick_poem(fetch_json("https://poetrydb.org/random/30"), seed)
+    """One light list of random poems per build (titles and lengths only), then just the chosen poem's text."""
+    if not _poem_list:
+        found = fetch_json("https://poetrydb.org/random/60/title,author,linecount")
+        _poem_list.extend(p for p in found if isinstance(p, dict) and 4 <= int(p.get("linecount") or 0) <= 40)
+    if not _poem_list:
+        return None
+    choice = sorted(_poem_list, key=lambda p: p.get("title", ""))[seed % len(_poem_list)]
+    found = fetch_json("https://poetrydb.org/title/" + urllib.parse.quote(choice["title"] + ":abs"))
+    same_author = [p for p in found if isinstance(p, dict) and p.get("author") == choice.get("author")]
+    return pick_poem(same_author or found, 0)
 
 
 # --- Wikipedia's featured article -----------------------------------------------------------------------
@@ -366,7 +380,11 @@ def build():
     today = datetime.now(TZ).date()
     days = {}
     # From yesterday, for anywhere it's still yesterday, through the next week.
+    started = time.monotonic()
     for offset in range(-1, DAYS_AHEAD):
+        if time.monotonic() - started > BUILD_SECONDS:
+            ERRORS.append(f"stopped after {BUILD_SECONDS}s with {len(days)} days made")
+            break
         day = today + timedelta(days=offset)
         item = daily_item(day)
         if item:
