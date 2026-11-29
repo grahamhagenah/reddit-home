@@ -295,6 +295,23 @@
   .search input:focus, .search.asked input { outline: none; border-bottom-color: #ffffff59; }
   .search:focus-within .search-icon { color: #ffffff80; }
 
+  /* The pause: the line fills as the seconds pass */
+  .search::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 1px;
+    width: var(--progress, 0%);
+    background: #ffffffa6;
+    transition: width .2s linear;
+    pointer-events: none;
+  }
+  .search:not(.waiting)::after { transition: none; }
+  .pause-cancel { padding: 0; border: 0; background: none; font: inherit; color: var(--text); cursor: pointer; }
+  .pause-cancel:hover { text-decoration: underline; }
+  .search.closed input::placeholder { color: var(--dim); }
+
   /* Under the line: where what you've typed will go, and today's time on Reddit */
   .search-note {
     display: flex;
@@ -399,6 +416,9 @@
     color: #ffffff57;
   }
 
+  /* The credits line is hidden for now; the page still writes it, so showing it again is this one rule */
+  footer { display: none; }
+
   footer a { text-decoration: none; }
   footer a:hover { text-decoration: underline; }
 
@@ -491,22 +511,76 @@
   }
 
   const searchForm = document.querySelector(".search");
+  const searchHint = document.getElementById("search-hint");
+
+  // A pause before going in: Enter starts ten seconds, counted only while the page is in view, and typing,
+  // Escape or Cancel stops it. Most impulses don't outlast it.
+  const PAUSE_SECONDS = 10;
+  let pending = null;
+  let closedToday = false;  // set once the calendar knows today's time (from the userscript)
+
+  function showHint() {
+    if (closedToday) { searchHint.textContent = "Closed for today"; return; }
+    const value = searchForm.q.value.trim();
+    searchHint.textContent = value ? route(value).says : "";
+  }
+
+  function cancelPause() {
+    if (!pending) return;
+    clearInterval(pending.timer);
+    pending = null;
+    searchForm.classList.remove("waiting");
+    searchForm.style.setProperty("--progress", "0%");
+    showHint();
+  }
+
   searchForm.addEventListener("submit", (event) => {
     event.preventDefault();
     const value = event.target.q.value.trim();
-    if (!value) return;
+    if (!value || pending || closedToday) return;
     const { url } = route(value);
-    document.dispatchEvent(new CustomEvent("reddit-go", { detail: url }));
-    // A moment for the userscript to write the pass down before the page goes
-    setTimeout(() => { window.location.href = url; }, 80);
+    const where = route(value).says.replace(/^Opens /, "").replace(/^Searches Reddit for /, "a search for ");
+    const cancel = el("button", { type: "button", className: "pause-cancel" }, "Cancel");
+    cancel.addEventListener("click", () => { cancelPause(); searchForm.q.focus(); });
+    // Real time with the page in view, measured between ticks, so a slowed or paused timer can't cut it short
+    let waited = 0, last = performance.now(), left = PAUSE_SECONDS;
+    const say = () => searchHint.replaceChildren(`Opening ${where} in ${left}… `, cancel);
+    pending = { timer: setInterval(() => {
+      const now = performance.now();
+      if (!document.hidden) waited += Math.min(now - last, 1000);  // only time spent looking at the wait counts
+      last = now;
+      searchForm.style.setProperty("--progress", `${Math.min(100, waited / (PAUSE_SECONDS * 10))}%`);
+      const remaining = Math.ceil(PAUSE_SECONDS - waited / 1000);
+      if (remaining > 0) { if (remaining !== left) { left = remaining; say(); } return; }
+      clearInterval(pending.timer);
+      pending = null;
+      document.dispatchEvent(new CustomEvent("reddit-go", { detail: url }));
+      // A moment for the userscript to write the pass down before the page goes
+      setTimeout(() => { window.location.href = url; }, 80);
+    }, 200) };
+    searchForm.classList.add("waiting");
+    say();
   });
 
-  // Where it'll go, said under the line as you type
-  const searchHint = document.getElementById("search-hint");
-  searchForm.q.addEventListener("input", () => {
-    const value = searchForm.q.value.trim();
-    searchHint.textContent = value ? route(value).says : "";
-  });
+  // Where it'll go, said under the line as you type; typing again or Escape stops a pause
+  searchForm.q.addEventListener("input", () => { cancelPause(); showHint(); });
+  searchForm.q.addEventListener("keydown", (event) => { if (event.key === "Escape") cancelPause(); });
+
+  // Past the day's limit: the search closes until tomorrow. The userscript closes Reddit's feeds and search
+  // at the same point, so this is only the page saying so.
+  function setClosed(closed, limitMinutes) {
+    if (closed === closedToday) return;
+    closedToday = closed;
+    cancelPause();
+    searchForm.classList.toggle("closed", closed);
+    searchForm.q.disabled = closed;
+    if (closed) searchForm.q.value = "";
+    searchForm.q.placeholder = closed ? "Reddit's closed until tomorrow" : "Subreddit or search";
+    searchForm.q.setAttribute("aria-label", closed
+      ? `Reddit is closed until tomorrow: ${limitMinutes} minutes reached today`
+      : "Go to a subreddit, or search Reddit");
+    showHint();
+  }
 
   // "/" anywhere on the page jumps to the search, unless you're typing somewhere or looking full screen
   document.addEventListener("keydown", (event) => {
@@ -973,8 +1047,12 @@
     const now = new Date();
     const todayTime = document.getElementById("today-time");
     const todayMs = usage[dayKey(now)];
-    todayTime.textContent = todayMs === undefined ? "No Reddit today" : `Today ${duration(todayMs)}`;
+    // The day's limit comes from the userscript's settings; the sample on localhost uses 30 minutes
+    const limit = Number(document.documentElement.dataset.redditLimit) || (sample ? 30 : 0);
+    todayTime.textContent = todayMs === undefined && !limit ? "No Reddit today"
+      : `Today ${todayMs ? duration(todayMs) : "0m"}${limit ? ` of ${limit}m` : ""}`;
     todayTime.hidden = false;
+    setClosed(Boolean(limit) && (todayMs || 0) >= limit * 60000, limit);
 
     const year = now.getFullYear(), month = now.getMonth();
     const daysInMonth = new Date(year, month + 1, 0).getDate();

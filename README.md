@@ -20,7 +20,9 @@ A painting filling the screen, with a quiet column beside it:
   [Simple Reddit userscript](https://github.com/grahamhagenah/simple-reddit) records (on localhost, a labeled
   sample), with today's time, and a quiet search line back into Reddit: a single word opens that subreddit
   (`news` opens r/news), `u/name` a user, anything with spaces searches, and it says which as you type.
-  With the userscript, it's the only way into a subreddit or a Reddit search
+  With the userscript, it's the only way into a subreddit or a Reddit search. Going in takes a 10-second
+  pause (counted only while the page is in view, and stopped by typing, Escape or Cancel), and past the
+  userscript's daily limit the search closes until tomorrow
 
 The build can also make something to read each day, rotating through a passage from a classic book
 ([Project Gutenberg](https://www.gutenberg.org)), a poem ([PoetryDB](https://poetrydb.org)) and Wikipedia's
