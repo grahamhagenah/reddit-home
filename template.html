@@ -324,6 +324,7 @@
     color: var(--dim);
   }
   #search-hint { color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .plain-problem { max-width: 280px; margin: 10px 0 0; font-size: .7rem; color: var(--faint); }
   #today-time { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
   .usage { max-width: 280px; margin-bottom: 18px; }  /* the squares stay small however wide the column */
@@ -463,6 +464,7 @@
                autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
       </form>
       <div class="search-note"><span id="search-hint" aria-live="polite"></span><span id="today-time" hidden></span></div>
+      <p class="plain-problem" id="plain-problem" hidden></p>
     </section>
   </aside>
 </main>
@@ -1109,6 +1111,21 @@
 
   renderCalendar();
   document.addEventListener("reddit-usage", renderCalendar);
+
+  // The userscript notes when its plain Reddit view couldn't read Reddit's page (Reddit changed something);
+  // say so here, quietly, until it works again
+  function renderPlainProblem() {
+    let problem;
+    try { problem = JSON.parse(document.documentElement.dataset.redditPlainProblem || "null"); } catch { problem = null; }
+    const line = document.getElementById("plain-problem");
+    if (!problem || !problem.since) { line.hidden = true; return; }
+    const since = new Date(problem.since).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    line.textContent = `Reddit’s plain view needs fixing: it couldn’t read a ${problem.kind || "Reddit"} page (since ${since}).`;
+    line.hidden = false;
+  }
+
+  renderPlainProblem();
+  document.addEventListener("reddit-usage", renderPlainProblem);
 }
 </script>
 </body>
