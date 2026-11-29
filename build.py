@@ -34,6 +34,9 @@ CACHE = ROOT / "cache" / "books"  # Books already downloaded; GitHub keeps this 
 
 # A different kind of reading each day, in this order. A work of art has its own card every day.
 ROTATION = ["passage", "poem", "wikipedia"]
+# The page doesn't show the day's reading for now, so the build doesn't fetch it (Gutenberg is slow). Set
+# True to make it again; the page would also need the reading's place back (see renderDaily in the page).
+MAKE_READING = False
 
 # The daily passage comes from one of these (Project Gutenberg ids). Title and author come from the book's
 # own header, so these names are only for reading this list.
@@ -461,14 +464,16 @@ NEWS_COUNT = 3
 
 
 def parse_news(xml_text, count=NEWS_COUNT):
-    """The first `count` posts in the news page's RSS feed (newest first): title, link and the site's name."""
+    """The newest post from each of `count` different sites in the news page's RSS feed (newest first):
+    title, link and the site's name, so one busy site doesn't fill the list."""
     import xml.etree.ElementTree as ET
     creator = "{http://purl.org/dc/elements/1.1/}creator"
     posts = []
     for item in ET.fromstring(xml_text).iter("item"):
         title, link = (item.findtext("title") or "").strip(), (item.findtext("link") or "").strip()
-        if title and link.startswith("http"):
-            posts.append({"title": title, "link": link, "source": (item.findtext(creator) or "").strip()})
+        source = (item.findtext(creator) or "").strip()
+        if title and link.startswith("http") and source not in {post["source"] for post in posts}:
+            posts.append({"title": title, "link": link, "source": source})
         if len(posts) == count:
             break
     return posts
@@ -543,7 +548,7 @@ def build():
             ERRORS.append(f"stopped after {BUILD_SECONDS}s with {len(days)} days made")
             break
         day = today + timedelta(days=offset)
-        item = daily_item(day)
+        item = daily_item(day) if MAKE_READING else None
         if item:
             days[day.isoformat()] = item
         try:

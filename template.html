@@ -17,7 +17,7 @@
     --text: #f2f2f2;
     --soft: #ffffffd9;
     --faint: #ffffff80;
-    --dim: #ffffff4d;
+    --dim: #ffffff6b;
     --line: #ffffff14;
     --accent: #ff4500;
     --serif: ui-serif, Georgia, "Times New Roman", serif;
@@ -162,6 +162,8 @@
   }
 
   .looked { margin: 4px 0 0; font-size: .72rem; color: var(--dim); }
+  .look-closely { padding: 0; border: 0; background: none; font: inherit; color: var(--faint); cursor: zoom-in; }
+  .look-closely:hover { color: var(--text); }
 
   @keyframes fade-in { from { opacity: 0; } }
 
@@ -249,53 +251,63 @@
 
   /* Reddit: time spent there this month, and the quiet way back in */
   .asked .reddit { order: -1; }
-  /* Search: a drawn magnifying glass inside a quiet, rounded field */
-  .search { position: relative; }
+  /* Search: a magnifying glass and a single line to type on, as wide as the calendar above it */
+  .search { position: relative; max-width: 280px; }
 
   .search-icon {
     position: absolute;
-    left: 11px;
+    left: 0;
     top: 50%;
-    width: 13px;
-    height: 13px;
+    width: 12px;
+    height: 12px;
     transform: translateY(-50%);
     fill: none;
     stroke: currentColor;
     stroke-width: 1.6;
     stroke-linecap: round;
-    color: #ffffff38;
+    color: #ffffff59;
     pointer-events: none;
     transition: color .15s;
   }
 
   .search input {
     width: 100%;
-    height: 34px;
-    padding: 0 12px 0 32px;
+    height: 32px;
+    padding: 0 0 0 20px;
     font: inherit;
     font-size: 16px; /* 16px+ keeps iPhone from zooming in */
     color: var(--text);
-    background: #ffffff05;
-    border: 1px solid transparent;
-    border-radius: 17px;
+    background: none;
+    border: 0;
+    border-bottom: 1px solid #ffffff1a;
+    border-radius: 0;
     -webkit-appearance: none;
     appearance: none;
-    transition: background-color .15s, border-color .15s;
+    transition: border-color .15s;
   }
 
   .search input::-webkit-search-cancel-button, .search input::-webkit-search-decoration { -webkit-appearance: none; }
 
   @media (pointer: fine) { .search input { font-size: .82rem; } }
 
-  .search input::placeholder { color: #ffffff38; }
-  .search input:hover { background: #ffffff0a; }
-  .search input:focus, .search.asked input {
-    outline: none;
-    background: #ffffff0d;
-    border-color: #ffffff21;
-  }
+  .search input::placeholder { color: #ffffff59; }
+  .search input:hover { border-bottom-color: #ffffff33; }
+  .search input:focus, .search.asked input { outline: none; border-bottom-color: #ffffff59; }
   .search:focus-within .search-icon { color: #ffffff80; }
 
+  /* Under the line: where what you've typed will go, and today's time on Reddit */
+  .search-note {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    max-width: 280px;
+    min-height: 1.4em;
+    margin-top: 6px;
+    font-size: .7rem;
+    color: var(--dim);
+  }
+  #search-hint { color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #today-time { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
   .usage { max-width: 280px; margin-bottom: 18px; }  /* the squares stay small however wide the column */
 
@@ -311,7 +323,7 @@
   .cal-head span { font-size: .72rem; color: var(--dim); white-space: nowrap; }
 
   .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
-  .cal-dow { padding-bottom: 2px; font-size: .58rem; text-align: center; color: #ffffff40; }
+  .cal-dow { padding-bottom: 2px; font-size: .58rem; text-align: center; color: #ffffff57; }
 
   .cal-day {
     aspect-ratio: 1;
@@ -321,11 +333,13 @@
     border-radius: 4px;
     background: #ffffff08;
     font-size: .6rem;
-    color: #ffffff38;
+    color: #ffffff52;
   }
 
   .cal-day.future { background: transparent; }
   .cal-day.today { outline: 1px solid #ffffff4d; outline-offset: -1px; }
+  .cal-day[data-note] { cursor: pointer; }
+  .cal-day.picked { outline: 1px solid #ffffffb3; outline-offset: -1px; }
   .l0 { background: #ffffff08; }
   .l1 { background: #d9572b2e; color: #ffffff66; }
   .l2 { background: #d9572b55; color: #ffffff80; }
@@ -382,7 +396,7 @@
     margin: 0 auto;
     padding: 0 20px max(32px, env(safe-area-inset-bottom));
     font-size: .7rem;
-    color: #ffffff38;
+    color: #ffffff57;
   }
 
   footer a { text-decoration: none; }
@@ -428,6 +442,7 @@
         <input type="search" name="q" placeholder="Subreddit or search" aria-label="Go to a subreddit, or search Reddit"
                autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
       </form>
+      <div class="search-note"><span id="search-hint" aria-live="polite"></span><span id="today-time" hidden></span></div>
     </section>
   </aside>
 </main>
@@ -465,13 +480,14 @@
   //     u/name go straight there, and anything with spaces searches Reddit. Feeds and search open only from
   //     here: the "reddit-go" event tells the Simple Reddit userscript where this is about to go, and it lets
   //     that one through on arrival. ---
-  function destination(value) {
+  function route(value) {
     const named = value.match(/^\/?(r|u)\/([A-Za-z0-9_-]+)\/?$/i);
-    if (named) return named[1].toLowerCase() === "u"
-      ? `https://www.reddit.com/user/${named[2]}/`
-      : `https://www.reddit.com/r/${named[2]}/`;
-    if (/^[A-Za-z0-9_]{2,21}$/.test(value)) return `https://www.reddit.com/r/${value}/`;
-    return `https://www.reddit.com/search/?q=${encodeURIComponent(value)}`;
+    if (named && named[1].toLowerCase() === "u")
+      return { url: `https://www.reddit.com/user/${named[2]}/`, says: `Opens u/${named[2]}` };
+    const sub = named ? named[2] : /^[A-Za-z0-9_]{2,21}$/.test(value) ? value : null;
+    if (sub) return { url: `https://www.reddit.com/r/${sub}/`, says: `Opens r/${sub}` };
+    return { url: `https://www.reddit.com/search/?q=${encodeURIComponent(value)}`,
+             says: `Searches Reddit for “${value}”` };
   }
 
   const searchForm = document.querySelector(".search");
@@ -479,10 +495,25 @@
     event.preventDefault();
     const value = event.target.q.value.trim();
     if (!value) return;
-    const url = destination(value);
+    const { url } = route(value);
     document.dispatchEvent(new CustomEvent("reddit-go", { detail: url }));
     // A moment for the userscript to write the pass down before the page goes
     setTimeout(() => { window.location.href = url; }, 80);
+  });
+
+  // Where it'll go, said under the line as you type
+  const searchHint = document.getElementById("search-hint");
+  searchForm.q.addEventListener("input", () => {
+    const value = searchForm.q.value.trim();
+    searchHint.textContent = value ? route(value).says : "";
+  });
+
+  // "/" anywhere on the page jumps to the search, unless you're typing somewhere or looking full screen
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.target.closest?.("input, textarea, [contenteditable]") || document.querySelector(".viewer")) return;
+    event.preventDefault();
+    searchForm.q.focus();
   });
 
   // Sent here from a subreddit's address (typed, from history, or a link)? The search bar is ready, and empty:
@@ -529,7 +560,8 @@
         title: (item.querySelector("title")?.textContent || "").trim(),
         link: (item.querySelector("link")?.textContent || "").trim(),
         source: (item.getElementsByTagNameNS("http://purl.org/dc/elements/1.1/", "creator")[0]?.textContent || "").trim(),
-      })).filter((post) => post.title && /^https?:/.test(post.link)).slice(0, 3);
+      })).filter((post) => post.title && /^https?:/.test(post.link))
+        .filter((post, i, all) => all.findIndex((p) => p.source === post.source) === i).slice(0, 3);
       renderHeadlines(posts);
     })
     .catch(() => {});
@@ -816,7 +848,7 @@
   }
 
   // --- The frame: one of the museum frames whose opening is shaped about like the painting (each comes
-  //     upright and turned a quarter), a different one each visit ---
+  //     upright and turned a quarter), the same one all day ---
   let hungIn = null;
 
   function hang(frame, picture) {
@@ -826,7 +858,9 @@
     const off = (f) => Math.abs(Math.log(f.aspect / aspect));
     const near = frames.filter((f) => off(f) < Math.log(1.3));
     const choices = near.length ? near : [frames.reduce((a, b) => (off(a) <= off(b) ? a : b))];
-    const chosen = choices[Math.floor(Math.random() * choices.length)];
+    const now = new Date();
+    const dayNumber = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000);
+    const chosen = choices[dayNumber % choices.length];
 
     const { top, right, bottom, left } = chosen.slice;
     const average = (top + right + bottom + left) / 4;
@@ -851,12 +885,21 @@
       link(`${hungIn.title}${about ? ` (${about})` : ""}`, hungIn.link), ", the Met"));
   }
 
+  // A plain way into full screen, under the painting: clicking the painting does the same, but nothing
+  // says so, and on a phone there's no cursor to hint at it.
+  function lookClosely(work) {
+    if (!work.image) return "";
+    const button = el("button", { type: "button", className: "look-closely" }, "Look closely");
+    button.addEventListener("click", () => openViewer(work, showLooked));
+    return button;
+  }
+
   // Under the painting, once you've looked at it in full screen: for how long, all told.
   function showLooked() {
     const line = document.getElementById("looked");
     const ms = work && lookedTimes()[work.link];
     if (!line || !ms) return;
-    line.textContent = `You’ve looked at it for ${lookedPhrase(ms)}`;
+    line.textContent = `You’ve looked at it for ${lookedPhrase(ms)} · `;
     line.hidden = false;
   }
 
@@ -880,7 +923,7 @@
     box.append(el("div", { className: "caption" },
       el("div", {}, el("h2", {}, link(work.title, work.link)), work.date ? `, ${work.date}` : ""),
       el("p", { className: "byline" }, work.author, " · ", link("Art Institute of Chicago", work.link)),
-      el("p", { className: "looked", id: "looked", hidden: true })));
+      el("p", { className: "looked" }, el("span", { id: "looked", hidden: true }), lookClosely(work))));
     box.hidden = false;
     showLooked();
   }
@@ -925,6 +968,11 @@
     if (!usage) return;
 
     const now = new Date();
+    const todayTime = document.getElementById("today-time");
+    const todayMs = usage[dayKey(now)];
+    todayTime.textContent = todayMs === undefined ? "No Reddit today" : `Today ${duration(todayMs)}`;
+    todayTime.hidden = false;
+
     const year = now.getFullYear(), month = now.getMonth();
     const daysInMonth = new Date(year, month + 1, 0).getDate();
     const monthName = now.toLocaleString("en-US", { month: "long" });
@@ -943,19 +991,37 @@
         visited++;
         cell.classList.add(`l${level(usage[key])}`);
         cell.title = `${monthName} ${d}: ${duration(usage[key])} on Reddit`;
+        cell.dataset.note = `${monthName} ${d} · ${duration(usage[key])}`;
       } else if (key > today) {
         cell.classList.add("future");
       } else {
         cell.title = `${monthName} ${d}: no Reddit`;
+        cell.dataset.note = `${monthName} ${d} · none`;
       }
       if (key === today) cell.classList.add("today");
       grid.append(cell);
     }
 
+    // Tapping a day shows its time where the month's total is, for a few seconds
+    const summary = `${visited} ${visited === 1 ? "day" : "days"} · ${duration(total)}`;
+    const headNote = el("span", {}, summary);
+    let noteTimer;
+    grid.addEventListener("click", (event) => {
+      const cell = event.target.closest(".cal-day");
+      if (!cell || !cell.dataset.note) return;
+      const same = grid.querySelector(".picked") === cell;
+      grid.querySelectorAll(".picked").forEach((c) => c.classList.remove("picked"));
+      clearTimeout(noteTimer);
+      if (same) { headNote.textContent = summary; return; }
+      cell.classList.add("picked");
+      headNote.textContent = cell.dataset.note;
+      noteTimer = setTimeout(() => { headNote.textContent = summary; cell.classList.remove("picked"); }, 4000);
+    });
+
     const box = document.getElementById("usage");
     box.replaceChildren(
       el("div", { className: "cal-head" }, el("p", { className: "label" }, `Reddit in ${monthName}${sample ? " (sample)" : ""}`),
-         el("span", {}, `${visited} ${visited === 1 ? "day" : "days"} · ${duration(total)}`)),
+         headNote),
       grid);
     box.hidden = false;
   }

@@ -6,22 +6,23 @@ A painting filling the screen, with a quiet column beside it:
 
 - A painting or photograph of the day, from the [Art Institute of Chicago](https://api.artic.edu/docs/)'s
   essential public-domain works, served from this site, hung in a real historical frame photographed by
-  [The Met](https://www.metmuseum.org/about-the-met/policies-and-documents/open-access) (public domain), a
-  different one each visit, chosen to suit the painting's shape. The frames are cut out of The Met's photos
+  [The Met](https://www.metmuseum.org/about-the-met/policies-and-documents/open-access) (public domain), the
+  same one all day, chosen to suit the painting's shape. The frames are cut out of The Met's photos
   by `tools/cut-frames.py` (run by hand; it needs Pillow), which also tones the black-and-white ones to gilt.
   Click it to look closely full screen: zoom and drag around it, with a timer, and the time you've spent with
   each painting kept in the browser
 - A quote of the day ([ZenQuotes](https://zenquotes.io)), the same all day and not repeated for months
-- The latest three posts from [my news page](https://news.grahamhagenah.com), refreshed from its feed on
-  each visit
+- The newest post from each of three sites on [my news page](https://news.grahamhagenah.com), refreshed
+  from its feed on each visit
 - A calendar of my Reddit time this month from what the
   [Simple Reddit userscript](https://github.com/grahamhagenah/simple-reddit) records (on localhost, a labeled
-  sample), and a quiet search bar back into Reddit (`r/name` or `u/name` goes straight there, anything else
-  searches)
+  sample), with today's time, and a quiet search line back into Reddit: a single word opens that subreddit
+  (`news` opens r/news), `u/name` a user, anything with spaces searches, and it says which as you type.
+  With the userscript, it's the only way into a subreddit or a Reddit search
 
-The build still makes something to read each day, rotating through a passage from a classic book
+The build can also make something to read each day, rotating through a passage from a classic book
 ([Project Gutenberg](https://www.gutenberg.org)), a poem ([PoetryDB](https://poetrydb.org)) and Wikipedia's
-featured article, but the page doesn't show it for now.
+featured article. It's set aside for now (`MAKE_READING` in `build.py`), so the build doesn't fetch it.
 
 Reddit's homepage, Popular and All redirect here through that userscript.
 
