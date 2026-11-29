@@ -87,7 +87,11 @@ class FeaturedArticle(unittest.TestCase):
         self.assertNotIn("[1]", item["extract"])
         self.assertNotIn("Recently featured", item["extract"])
         self.assertEqual(item["image"],
-                         "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a9/Example.jpg/640px-Example.jpg")
+                         "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a9/Example.jpg/960px-Example.jpg")
+
+    def test_raw_wiki_links_become_text(self):
+        page = fixture("featured.html").replace("A large storage tank", "An [[ Professional status|amateur]] [[tank]]")
+        self.assertIn("An amateur tank", build.parse_featured(page)["extract"])
 
     def test_empty_page(self):
         self.assertIsNone(build.parse_featured(""))

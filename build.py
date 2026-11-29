@@ -75,7 +75,20 @@ def note_error(where, error):
 _host_failures = {}  # A host that has failed twice in this build isn't asked again, so a slow one can't stall it.
 
 
-def fetch(url, timeout=20):
+def read_within(response, seconds):
+    """Read a response, giving up if the whole download takes longer than `seconds` (a slow server can
+    otherwise trickle a big book for minutes without ever tripping the per-read timeout)."""
+    started, chunks = time.monotonic(), []
+    while True:
+        chunk = response.read(65536)
+        if not chunk:
+            return b"".join(chunks)
+        chunks.append(chunk)
+        if time.monotonic() - started > seconds:
+            raise TimeoutError(f"download took over {seconds}s")
+
+
+def fetch(url, timeout=20, total=60):
     host = urllib.parse.urlsplit(url).netloc
     if _host_failures.get(host, 0) >= 2:
         raise RuntimeError(f"skipping {host}: failed twice already this build")
@@ -83,7 +96,7 @@ def fetch(url, timeout=20):
                                                    "Accept": "*/*"})
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
-            return response.read().decode("utf-8", "replace")
+            return read_within(response, total).decode("utf-8", "replace")
     except urllib.error.HTTPError as error:
         if error.code != 404:
             _host_failures[host] = _host_failures.get(host, 0) + 1
@@ -224,7 +237,7 @@ def gutenberg_text(book_id):
         if host in _unreachable:
             continue
         try:
-            return fetch(url, timeout=45)
+            return fetch(url, timeout=15, total=40)
         except Exception as error:
             note_error(url, error)
             if not isinstance(error, urllib.error.HTTPError) or error.code != 404:
@@ -388,13 +401,15 @@ def parse_featured(page_html):
     reader.feed(page_html)
     extract = re.sub(r"\s+", " ", "".join(reader.text)).strip()
     extract = re.sub(r"\s*\(\s*Full\s+article\s*\.*\s*\)\s*$", "", extract)
+    extract = re.sub(r"\[\[[^\]|]*\|\s*([^\]]*?)\s*\]\]", r"\1", extract)  # [[Target|text]] -> text
+    extract = re.sub(r"\[\[\s*([^\]]*?)\s*\]\]", r"\1", extract)            # [[text]] -> text
     if not extract or not reader.href:
         return None
     image = reader.image
     if image.startswith("//"):
         image = "https:" + image
     if "/thumb/" in image:
-        image = re.sub(r"/\d+px-", "/640px-", image)
+        image = re.sub(r"/\d+px-", "/960px-", image.split("?")[0])  # one of Wikimedia's standard widths
     return {"kind": "wikipedia", "title": reader.title or urllib.parse.unquote(reader.href[6:]).replace("_", " "),
             "extract": extract, "image": image, "link": "https://en.wikipedia.org" + reader.href,
             "source": "Wikipedia"}
