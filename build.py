@@ -506,9 +506,24 @@ def script_json(data):
             .replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026"))
 
 
+def frames():
+    """The museum frames the painting can hang in (made by tools/cut-frames.py), copied into the site."""
+    folder = ROOT / "frames"
+    try:
+        found = json.loads((folder / "frames.json").read_text())
+    except Exception as error:
+        note_error("frames", error)
+        return []
+    (OUT / "frames").mkdir(parents=True, exist_ok=True)
+    for frame in found:
+        (OUT / "frames" / frame["file"]).write_bytes((folder / frame["file"]).read_bytes())
+    return found
+
+
 def write_page(data):
-    page = (ROOT / "template.html").read_text().replace("/*DATA*/null", script_json(data))
     OUT.mkdir(exist_ok=True)
+    data = {**data, "frames": frames()}
+    page = (ROOT / "template.html").read_text().replace("/*DATA*/null", script_json(data))
     (OUT / "index.html").write_text(page)
     (OUT / "CNAME").write_text(DOMAIN + "\n")
     (OUT / "status.json").write_text(json.dumps(

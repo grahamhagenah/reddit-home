@@ -78,7 +78,7 @@
     display: block;
     max-width: 100%;
     /* The screen's height, less the frame around the picture and the placard under it */
-    max-height: calc(100svh - var(--fw, 30px) * 4.6 - 150px);
+    max-height: calc(100svh - var(--fw, 40px) * (var(--kt, 1) + var(--kb, 1)) - 150px);
     width: auto;
     height: auto;
   }
@@ -165,83 +165,35 @@
 
   @keyframes fade-in { from { opacity: 0; } }
 
-  /* A picture frame drawn in CSS, a different one each visit (the script picks the classes). Each layer is a
-     border over a textured background: the border's four colors are light and shade laid on the material, so
-     the corners come out mitered, lit from the top left. Outer moulding, then a cove sloping in the other way,
-     then a thin lip, then sometimes a liner (linen or velvet) next to the picture. */
+  /* The painting's frame: a photograph of a real one, from The Met's collection of historical frames (cut
+     out by tools/cut-frames.py). Drawn with border-image: the photo's corners stay as they are and its sides
+     stretch along the painting, so one frame fits any picture; the script picks a frame shaped like the
+     painting, and sets the slices and how wide each side is. */
   .moulding {
-    --fw: clamp(12px, 2vw, 30px);
-    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .55' numOctaves='4' seed='7'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='2.4' intercept='-.7'/%3E%3CfeFuncG type='linear' slope='2.4' intercept='-.7'/%3E%3CfeFuncB type='linear' slope='2.4' intercept='-.7'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-    --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    --fw: clamp(24px, 3.6vw, 56px);
+    --kt: 1; --kr: 1; --kb: 1; --kl: 1;
+    position: relative;
     display: block;
     width: fit-content;
     max-width: 100%;
     box-sizing: border-box;
-    border: calc(var(--fw) * .55) solid;
-    border-color: #ffffff59 #00000059 #00000085 #ffffff33;
-    background: var(--texture), var(--base);
-    background-origin: border-box;
-    background-blend-mode: var(--blend, overlay, normal);
-    box-shadow: 0 2px 3px #000000b0, 0 18px 46px #000000c0, 0 40px 80px #00000060;
+    border-style: solid;
+    border-color: transparent;
+    border-width: calc(var(--fw) * var(--kt)) calc(var(--fw) * var(--kr)) calc(var(--fw) * var(--kb)) calc(var(--fw) * var(--kl));
+    border-image-repeat: stretch;
+    filter: drop-shadow(0 3px 4px #00000099) drop-shadow(0 22px 34px #000000b3);
   }
 
-  .moulding .cove {
-    display: block;
-    border: calc(var(--fw) * .45) solid;
-    border-color: #00000070 #ffffff26 #ffffff40 #00000052;
-    background: var(--texture), var(--base);
-    background-origin: border-box;
-    background-blend-mode: var(--blend, overlay, normal);
-    box-shadow: 0 0 0 1px #00000059;
+  /* The frame's shadow falling on the painting just inside it */
+  .moulding::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    box-shadow: inset 0 0 calc(var(--fw) * .3) #000000a6, inset 0 3px 6px #00000080;
+    pointer-events: none;
   }
 
-  .moulding .lip {
-    display: block;
-    border: max(2px, calc(var(--fw) * .1)) solid;
-    border-color: var(--lip-light) var(--lip-dark) var(--lip-dark) var(--lip-light);
-  }
-
-  .moulding .liner { display: block; box-shadow: inset 3px 4px 8px #0000008c; }
-  .moulding .liner img { box-shadow: 0 0 0 1px #00000040; }
-  .liner-linen .liner {
-    padding: calc(var(--fw) * .9);
-    background: var(--noise), linear-gradient(#ece5d3, #ddd4bf);
-    background-blend-mode: soft-light, normal;
-  }
-  .liner-velvet .liner {
-    padding: calc(var(--fw) * .7);
-    background: var(--noise), linear-gradient(#2a2420, #1c1815);
-    background-blend-mode: overlay, normal;
-  }
-  .liner-none .liner { padding: 0; box-shadow: none; }
-
-  /* The materials */
-  .frame-gilt {
-    --base: linear-gradient(135deg, #8a6420, #d9b25a 30%, #a8812f 52%, #e8c879 70%, #8f6a24);
-    --texture: radial-gradient(circle, #fff3c066 0 28%, #0000 34%) 0 0 / 7px 7px, var(--noise);
-    --blend: soft-light, overlay, normal;
-    --lip-light: #f4dc96; --lip-dark: #7d5a1c;
-  }
-  .frame-silver {
-    --base: linear-gradient(135deg, #6d6f72, #d3d5d8 32%, #8e9195 55%, #e4e5e7 72%, #707276);
-    --texture: var(--noise);
-    --lip-light: #f2f3f4; --lip-dark: #5d5f62;
-  }
-  .frame-walnut {
-    --base: linear-gradient(135deg, #3b2416, #5a3922 45%, #3a2315);
-    --texture: var(--grain);
-    --lip-light: #c9a35a; --lip-dark: #6e5222;
-  }
-  .frame-oak {
-    --base: linear-gradient(135deg, #8a643d, #b48a5a 45%, #8c6640);
-    --texture: var(--grain);
-    --lip-light: #d8bf94; --lip-dark: #6d5233;
-  }
-  .frame-ebony {
-    --base: linear-gradient(135deg, #0d0d0e, #2a2a2c 40%, #121213 60%, #2c2c2e 80%, #0e0e0f);
-    --texture: var(--noise);
-    --lip-light: #d8b765; --lip-dark: #6b5422;
-  }
+  .moulding img { display: block; }
 
   /* The placard: small and to the point, as on a gallery wall */
   .art .caption { text-align: center; font-size: .82rem; line-height: 1.45; color: var(--faint); }
@@ -295,9 +247,8 @@
   .news-all { display: inline-block; margin-top: 14px; font-size: .78rem; color: var(--dim); text-decoration: none; }
   .news-all:hover { color: var(--faint); }
 
-  /* Reddit: the quiet way back in, at the bottom of the column, and time spent there this month */
-  .reddit { margin-top: auto; }
-  .asked .reddit { order: -1; margin-top: 0; }
+  /* Reddit: time spent there this month, and the quiet way back in */
+  .asked .reddit { order: -1; }
   /* Search: a drawn magnifying glass inside a quiet, rounded field */
   .search { position: relative; }
 
@@ -443,7 +394,6 @@
     .art { padding: 20px 16px 22px; }
     .art .frame img { max-height: 70svh; }
     .side { padding: 8px 20px 0; gap: 30px; }
-    .reddit { margin-top: 0; }
     footer { padding-top: 40px; }
   }
 
@@ -865,6 +815,42 @@
     viewer.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) close(); });
   }
 
+  // --- The frame: one of the museum frames whose opening is shaped about like the painting (each comes
+  //     upright and turned a quarter), a different one each visit ---
+  let hungIn = null;
+
+  function hang(frame, picture) {
+    const frames = (DATA && DATA.frames) || [];
+    const aspect = picture.naturalWidth / picture.naturalHeight;
+    if (!frames.length || !aspect) return;
+    const off = (f) => Math.abs(Math.log(f.aspect / aspect));
+    const near = frames.filter((f) => off(f) < Math.log(1.3));
+    const choices = near.length ? near : [frames.reduce((a, b) => (off(a) <= off(b) ? a : b))];
+    const chosen = choices[Math.floor(Math.random() * choices.length)];
+
+    const { top, right, bottom, left } = chosen.slice;
+    const average = (top + right + bottom + left) / 4;
+    // A broad frame drawn a little broader than a slim one, as it would hang
+    const breadth = 0.85 + Math.min(chosen.breadth, 0.6) * 0.6;
+    frame.style.setProperty("--fw", `clamp(${Math.round(24 * breadth)}px, ${(3.6 * breadth).toFixed(2)}vw, ${Math.round(56 * breadth)}px)`);
+    [["--kt", top], ["--kr", right], ["--kb", bottom], ["--kl", left]]
+      .forEach(([name, side]) => frame.style.setProperty(name, (side / average).toFixed(3)));
+    const src = `frames/${chosen.file}`;
+    frame.style.borderImageSource = `url("${src}")`;
+    frame.style.borderImageSlice = `${top} ${right} ${bottom} ${left}`;
+    hungIn = chosen;
+    showFrameCredit();
+    return new Promise((done) => { const img = new Image(); img.onload = img.onerror = done; img.src = src; });
+  }
+
+  function showFrameCredit() {
+    const credits = document.getElementById("credits");
+    if (!hungIn || !credits || credits.querySelector(".frame-credit")) return;
+    const about = [hungIn.made, hungIn.date].filter(Boolean).join(", ");
+    credits.append(el("span", { className: "frame-credit" }, " · Frame: ",
+      link(`${hungIn.title}${about ? ` (${about})` : ""}`, hungIn.link), ", the Met"));
+  }
+
   // Under the painting, once you've looked at it in full screen: for how long, all told.
   function showLooked() {
     const line = document.getElementById("looked");
@@ -878,20 +864,15 @@
   if (work) {
     const box = document.getElementById("art");
     if (work.image) {
-      // A different frame each visit: a material, what's between it and the picture, and how wide it is.
-      const pick = (list) => list[Math.floor(Math.random() * list.length)];
-      const material = pick(["gilt", "gilt", "silver", "walnut", "oak", "ebony"]);
-      const liner = pick(["linen", "linen", "velvet", "none"]);
-      const frame = el("span", { className: `moulding frame-${material} liner-${liner}` },
-        el("span", { className: "cove" }, el("span", { className: "lip" }, el("span", { className: "liner" },
-          el("img", { src: work.image, alt: `${work.title}, ${work.author}` })))));
-      const width = 0.75 + Math.random() * 0.6;
-      frame.style.setProperty("--fw", `clamp(${Math.round(12 * width)}px, ${(2 * width).toFixed(2)}vw, ${Math.round(30 * width)}px)`);
+      const picture = el("img", { src: work.image, alt: `${work.title}, ${work.author}` });
+      const frame = el("span", { className: "moulding" }, picture);
       const painting = el("button", { type: "button", className: "frame loading", title: "Show full screen" }, frame);
-      // Hidden until the picture has loaded, so an empty frame doesn't flash up small first.
-      const picture = frame.querySelector("img");
+      // Hidden until the picture and its frame have both loaded, so nothing flashes up half made
       const shown = () => painting.classList.remove("loading");
-      if (picture.complete) shown(); else { picture.addEventListener("load", shown); picture.addEventListener("error", shown); }
+      const loaded = (img) => new Promise((done) => {
+        if (img.complete && img.naturalWidth) done(); else { img.addEventListener("load", done); img.addEventListener("error", done); }
+      });
+      loaded(picture).then(() => hang(frame, picture)).then(shown, shown);
       painting.addEventListener("click", () => openViewer(work, showLooked));
       box.append(painting);
     }
@@ -908,6 +889,7 @@
   const credits = document.getElementById("credits");
   credits.append("Quotes from ", link("ZenQuotes", "https://zenquotes.io/"));
   if (work) credits.append(" · Art from ", link("the Art Institute of Chicago", "https://www.artic.edu/open-access"));
+  showFrameCredit();
 
   // --- Calendar: the Tampermonkey script hands over Reddit time per day as JSON on <html data-reddit-usage>
   //     ("YYYY-MM-DD": milliseconds), then fires "reddit-usage". Without the script, there's no calendar. ---

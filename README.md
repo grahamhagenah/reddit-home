@@ -5,7 +5,10 @@ Where Reddit's homepage sends me instead: [reddit.grahamhagenah.com](https://red
 A painting filling the screen, with a quiet column beside it:
 
 - A painting or photograph of the day, from the [Art Institute of Chicago](https://api.artic.edu/docs/)'s
-  essential public-domain works, served from this site, in a frame drawn in CSS that's different each visit.
+  essential public-domain works, served from this site, hung in a real historical frame photographed by
+  [The Met](https://www.metmuseum.org/about-the-met/policies-and-documents/open-access) (public domain), a
+  different one each visit, chosen to suit the painting's shape. The frames are cut out of The Met's photos
+  by `tools/cut-frames.py` (run by hand; it needs Pillow), which also tones the black-and-white ones to gilt.
   Click it to look closely full screen: zoom and drag around it, with a timer, and the time you've spent with
   each painting kept in the browser
 - A quote of the day ([ZenQuotes](https://zenquotes.io)), the same all day and not repeated for months
