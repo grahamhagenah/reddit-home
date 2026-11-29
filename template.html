@@ -345,9 +345,7 @@
   }
   .search:focus-within .search-icon { color: #ffffff80; }
 
-  .asked-hint { margin: 8px 0 0; font-size: .8rem; color: var(--faint); }
 
-  .asked-hint { margin: 8px 0 0; font-size: .75rem; color: var(--faint); }
   .usage { max-width: 280px; margin-bottom: 18px; }  /* the squares stay small however wide the column */
 
   .cal-head {
@@ -477,7 +475,7 @@
       <div class="usage" id="usage" hidden></div>
       <form class="search" action="https://www.reddit.com/search/" method="get" autocomplete="off">
         <svg class="search-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.75" cy="6.75" r="4.75"/><path d="M10.4 10.4 14.25 14.25"/></svg>
-        <input type="search" name="q" placeholder="Search Reddit" aria-label="Search Reddit or go to a subreddit"
+        <input type="search" name="q" placeholder="Subreddit or search" aria-label="Go to a subreddit, or search Reddit"
                autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
       </form>
     </section>
@@ -513,28 +511,36 @@
     el("strong", {}, now.toLocaleDateString("en-US", { weekday: "long" })), ", ",
     now.toLocaleDateString("en-US", { month: "long", day: "numeric" }));
 
-  // --- Search: r/name and u/name go straight there, anything else searches Reddit. A subreddit opened from
-  //     here carries #via-home, which tells the Tampermonkey script it was meant. ---
+  // --- Search: the way into Reddit. A single word opens that subreddit ("news" opens r/news), r/name and
+  //     u/name go straight there, and anything with spaces searches Reddit. Feeds and search open only from
+  //     here: the "reddit-go" event tells the Simple Reddit userscript where this is about to go, and it lets
+  //     that one through on arrival. ---
+  function destination(value) {
+    const named = value.match(/^\/?(r|u)\/([A-Za-z0-9_-]+)\/?$/i);
+    if (named) return named[1].toLowerCase() === "u"
+      ? `https://www.reddit.com/user/${named[2]}/`
+      : `https://www.reddit.com/r/${named[2]}/`;
+    if (/^[A-Za-z0-9_]{2,21}$/.test(value)) return `https://www.reddit.com/r/${value}/`;
+    return `https://www.reddit.com/search/?q=${encodeURIComponent(value)}`;
+  }
+
   const searchForm = document.querySelector(".search");
   searchForm.addEventListener("submit", (event) => {
     event.preventDefault();
     const value = event.target.q.value.trim();
     if (!value) return;
-    const m = value.match(/^\/?(r|u)\/([A-Za-z0-9_-]+)\/?$/i);
-    window.location.href = !m
-      ? `https://www.reddit.com/search/?q=${encodeURIComponent(value)}`
-      : m[1].toLowerCase() === "u"
-        ? `https://www.reddit.com/user/${m[2]}/`
-        : `https://www.reddit.com/r/${m[2]}/#via-home`;
+    const url = destination(value);
+    document.dispatchEvent(new CustomEvent("reddit-go", { detail: url }));
+    // A moment for the userscript to write the pass down before the page goes
+    setTimeout(() => { window.location.href = url; }, 80);
   });
 
-  // Sent here from a subreddit's address (typed, or picked from history)? Have it ready: one Enter to go on.
+  // Sent here from a subreddit's address (typed, from history, or a link)? The search bar is ready, and empty:
+  // where to go is yours to type.
   const asked = new URLSearchParams(location.search).get("r");
-  if (asked && /^[A-Za-z0-9_-]+$/.test(asked)) {
-    searchForm.q.value = `r/${asked}`;
+  if (asked) {
     searchForm.classList.add("asked");
     document.body.classList.add("asked");
-    searchForm.after(el("p", { className: "asked-hint" }, `Press Enter to open r/${asked}, or don’t.`));
     if (!matchMedia("(pointer: coarse)").matches) searchForm.q.focus();
     history.replaceState(null, "", location.pathname);
   }
