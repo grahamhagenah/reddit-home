@@ -11,12 +11,12 @@ A painting filling the screen, with a quiet column beside it:
   by `tools/cut-frames.py` (run by hand; it needs Pillow), which can tone a black-and-white photo of a gilt
   frame to gold. Eleven frames: gilt, ebony, ebony with gilding, a blue one with silver ornament, and one
   inlaid with stone. On localhost, `?frame=met-461189` hangs a given one, to look at a new frame.
-  Click it to look closely full screen: zoom and drag around it, with a timer, and the time you've spent with
+  Click it to look closely in a lightbox it grows into: zoom and drag around it, with a timer, and the time you've spent with
   each painting kept in the browser
 - A quote of the day ([ZenQuotes](https://zenquotes.io)), the same all day and not repeated for months
 - The newest post from each of three sites on [my news page](https://news.grahamhagenah.com), refreshed
   from its feed on each visit
-- A calendar of my Reddit time this month from what the
+- A bar chart of my Reddit time each day this past week, against the daily limit, from what the
   [Simple Reddit userscript](https://github.com/grahamhagenah/simple-reddit) records (on localhost, a labeled
   sample), with today's time, and a quiet search line back into Reddit: a single word opens that subreddit
   (`news` opens r/news), `u/name` a user, anything with spaces searches, and it says which as you type.

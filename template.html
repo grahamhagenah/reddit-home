@@ -83,20 +83,29 @@
     height: auto;
   }
 
-  /* Full screen: the painting alone on black, to look at closely. Scroll or pinch to zoom, drag to move around,
+  /* Looking closely: the painting alone, filling the window as a lightbox. Scroll or pinch to zoom, drag to move around,
      double-click to zoom in and out; a timer counts how long you've looked. Escape or × closes it. */
   .viewer {
     position: fixed;
     inset: 0;
     z-index: 10;
     overflow: hidden;
-    background: #000;
+    background: rgba(6, 6, 7, 0);
     touch-action: none;
     user-select: none;
     -webkit-user-select: none;
     cursor: grab;
-    animation: fade-in .25s ease-out;
+    transition: background-color .45s ease;
   }
+
+  /* A lightbox in the window, not the browser's full screen: the backdrop darkens as the painting grows from
+     its frame to fill the screen, and the controls come in after it */
+  .viewer.open { background: rgba(6, 6, 7, .96); }
+  .viewer .viewer-bar, .viewer .viewer-close { opacity: 0; transition: opacity .35s ease .2s; }
+  .viewer.open .viewer-bar, .viewer.open .viewer-close { opacity: 1; }
+  .viewer.flying img { transition: transform .5s cubic-bezier(.2, .75, .25, 1); }
+  .viewer.closing img { transition: transform .38s cubic-bezier(.4, 0, .6, 1); }
+  .viewer.closing .viewer-bar, .viewer.closing .viewer-close { transition-delay: 0s; }
 
   .viewer.dragging { cursor: grabbing; }
 
@@ -129,7 +138,7 @@
   }
 
   .viewer-bar > * { pointer-events: auto; }
-  .viewer.idle .viewer-bar, .viewer.idle .viewer-close { opacity: 0; }
+  .viewer.open.idle .viewer-bar, .viewer.open.idle .viewer-close { opacity: 0; }
   .viewer.idle { cursor: none; }
 
   .viewer-time { font-variant-numeric: tabular-nums; letter-spacing: .02em; }
@@ -208,11 +217,15 @@
   .side {
     display: flex;
     flex-direction: column;
-    gap: 26px;
+    gap: 20px;
     padding: max(32px, env(safe-area-inset-top)) clamp(24px, 3vw, 48px) 32px clamp(8px, 1.5vw, 24px);
   }
 
   .dateline { font-size: .8rem; color: var(--dim); }
+
+  /* The column's sections (quote, news, Reddit), each set off by a hairline above it */
+  .side > section { padding-top: 18px; border-top: 1px solid #ffffff17; }
+
   .dateline strong { color: var(--faint); font-weight: 500; }
 
   .label {
@@ -327,7 +340,7 @@
   .plain-problem { max-width: 280px; margin: 10px 0 0; font-size: .7rem; color: var(--faint); }
   #today-time { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
-  .usage { max-width: 280px; margin-bottom: 18px; }  /* the squares stay small however wide the column */
+  .usage { max-width: 280px; margin-bottom: 18px; }
 
   .cal-head {
     display: flex;
@@ -340,29 +353,22 @@
   .cal-head .label { margin: 0; }
   .cal-head span { font-size: .72rem; color: var(--dim); white-space: nowrap; }
 
-  .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
-  .cal-dow { padding-bottom: 2px; font-size: .58rem; text-align: center; color: #ffffff57; }
-
-  .cal-day {
-    aspect-ratio: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 4px;
-    background: #ffffff08;
-    font-size: .6rem;
-    color: #ffffff52;
-  }
-
-  .cal-day.future { background: transparent; }
-  .cal-day.today { outline: 1px solid #ffffff4d; outline-offset: -1px; }
-  .cal-day[data-note] { cursor: pointer; }
-  .cal-day.picked { outline: 1px solid #ffffffb3; outline-offset: -1px; }
-  .l0 { background: #ffffff08; }
-  .l1 { background: #d9572b2e; color: #ffffff66; }
-  .l2 { background: #d9572b55; color: #ffffff80; }
-  .l3 { background: #d9572b85; color: #ffffffa6; }
-  .l4 { background: #d9572bb8; color: #ffffffcc; }
+  /* The week: seven bars over a faint baseline, today's on the right, the day's limit dashed across */
+  .week-chart { position: relative; height: 84px; padding-bottom: 16px; }
+  .week-bars { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; height: 100%; }
+  .week-day { display: flex; flex-direction: column; align-items: stretch; min-width: 0; padding: 0; border: 0;
+              background: none; font: inherit; color: inherit; cursor: pointer; }
+  .week-track { position: relative; flex: 1; border-bottom: 1px solid #ffffff1f; }
+  .week-bar { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 2px 2px 0 0; background: #ffffff3d;
+              transition: background-color .15s; }
+  .week-bar.over { background: #ffffffa6; }
+  .week-day:hover .week-bar, .week-day.picked .week-bar { background: #ffffffd9; }
+  .week-name { margin-top: 5px; font-size: .6rem; text-align: center; color: #ffffff57; }
+  .week-day.today .week-name { color: var(--faint); }
+  .week-day.picked .week-name { color: var(--text); }
+  .week-limit { position: absolute; left: 0; right: 0; height: 0; margin-bottom: 16px; border-top: 1px dashed #ffffff33;
+                pointer-events: none; }
+  .week-limit span { position: absolute; left: calc(100% + 6px); top: -.5em; font-size: .56rem; line-height: 1; color: #ffffff57; white-space: nowrap; }
 
   /* The day's reading, under the quote: its first couple of lines, opened in place for the rest */
   .daily h2 {
@@ -428,7 +434,7 @@
     .hero { grid-template-columns: minmax(0, 1fr); min-height: 0; }
     .art { padding: 20px 16px 22px; }
     .art .frame img { max-height: 70svh; }
-    .side { padding: 8px 20px 0; gap: 30px; }
+    .side { padding: 8px 20px 0; gap: 22px; }
     footer { padding-top: 40px; }
   }
 
@@ -446,6 +452,7 @@
     <div class="dateline" id="today"></div>
 
     <section class="quote-card">
+      <p class="label">Quote</p>
       <blockquote class="quote" id="quote"></blockquote>
       <div class="quote-author" id="quote-author"></div>
     </section>
@@ -727,7 +734,7 @@
                         : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
   }
 
-  // --- Full screen: the painting alone, to zoom and wander around. It opens with the copy already on the page,
+  // --- Looking closely: the painting alone in a lightbox, to zoom and wander around. It opens with the copy already on the page,
   //     then swaps in the larger copy when it has loaded. A timer counts while you look (not while the tab is
   //     hidden), and the time is added to the painting's total when you close it. ---
   function openViewer(work, onClose) {
@@ -749,9 +756,12 @@
     let natural = { w: 1, h: 1 }, fitted = { w: 1, h: 1, scale: 1 }, scale = 1, x = 0, y = 0;
     const MAX_ZOOM = () => Math.max(4, (natural.w / fitted.w) * 2);
 
+    // Fitted with a margin around it, as in a lightbox
+    const MARGIN = () => (viewer.clientWidth < 600 ? 12 : 36);
+
     function measure() {
-      const W = viewer.clientWidth, H = viewer.clientHeight;
-      const s0 = Math.min(W / natural.w, H / natural.h);
+      const W = viewer.clientWidth, H = viewer.clientHeight, m = MARGIN();
+      const s0 = Math.min((W - 2 * m) / natural.w, (H - 2 * m) / natural.h);
       fitted = { w: natural.w * s0, h: natural.h * s0 };
       shown.style.width = `${fitted.w}px`;
       shown.style.height = `${fitted.h}px`;
@@ -785,10 +795,32 @@
 
     function reset(ease) { scale = 1; draw(ease); }
 
+    // The painting on the page, which the lightbox grows out of and shrinks back into
+    const source = document.querySelector(".art .moulding img");
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    // Where the picture would sit to cover the painting on the page exactly
+    function onPage() {
+      const r = source?.getBoundingClientRect();
+      if (!r || !r.width) return null;
+      return `translate(${r.left}px, ${r.top}px) scale(${r.width / fitted.w})`;
+    }
+
     function setup() {
       natural = { w: shown.naturalWidth || 1, h: shown.naturalHeight || 1 };
       measure();
       reset(false);
+      const from = !still && onPage();
+      if (from) {
+        const to = shown.style.transform;
+        shown.style.transform = from;
+        if (source) source.style.visibility = "hidden";
+        shown.getBoundingClientRect();  // the start position takes effect before the flight
+        viewer.classList.add("flying");
+        shown.style.transform = to;
+        setTimeout(() => viewer.classList.remove("flying"), 520);
+      }
+      requestAnimationFrame(() => viewer.classList.add("open"));
     }
 
     if (shown.complete) setup(); else shown.addEventListener("load", setup, { once: true });
@@ -902,25 +934,30 @@
     };
     document.addEventListener("keydown", onKey);
 
+    let closing = false;
     function close() {
-      if (!viewer.isConnected) return;
+      if (!viewer.isConnected || closing) return;
+      closing = true;
       clearInterval(ticker);
       clearTimeout(idleTimer);
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("resize", onResize);
-      document.body.style.overflow = "";
-      viewer.remove();
-      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      // Back into the frame: the backdrop fades and the picture shrinks to where the painting hangs
+      const to = !still && onPage();
+      viewer.classList.remove("open", "flying", "easing");
+      if (to) { viewer.classList.add("closing"); shown.style.transform = to; }
+      setTimeout(() => {
+        viewer.remove();
+        if (source) source.style.visibility = "";
+        document.body.style.overflow = "";
+      }, to ? 400 : 260);
       const ms = elapsed();
       if (ms >= 1000) addLooked(work.link, ms);
       if (onClose) onClose();
     }
 
     closeButton.addEventListener("click", close);
-    // Where the browser allows it, the whole screen, not only the window; leaving it closes the viewer too.
-    viewer.requestFullscreen?.().catch(() => {});
-    viewer.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) close(); });
   }
 
   // --- The frame: one of the museum frames whose opening is shaped about like the painting (each comes
@@ -988,7 +1025,7 @@
     if (work.image) {
       const picture = el("img", { src: work.image, alt: `${work.title}, ${work.author}` });
       const frame = el("span", { className: "moulding" }, picture);
-      const painting = el("button", { type: "button", className: "frame loading", title: "Show full screen" }, frame);
+      const painting = el("button", { type: "button", className: "frame loading", title: "Look closely" }, frame);
       // Hidden until the picture and its frame have both loaded, so nothing flashes up half made
       const shown = () => painting.classList.remove("loading");
       const loaded = (img) => new Promise((done) => {
@@ -1013,13 +1050,9 @@
   if (work) credits.append(" · Art from ", link("the Art Institute of Chicago", "https://www.artic.edu/open-access"));
   showFrameCredit();
 
-  // --- Calendar: the Tampermonkey script hands over Reddit time per day as JSON on <html data-reddit-usage>
-  //     ("YYYY-MM-DD": milliseconds), then fires "reddit-usage". Without the script, there's no calendar. ---
-  function level(ms) {
-    const minutes = ms / 60000;
-    return minutes < 5 ? 1 : minutes < 15 ? 2 : minutes < 30 ? 3 : 4;
-  }
-
+  // --- Reddit this week: the Tampermonkey script hands over Reddit time per day as JSON on
+  //     <html data-reddit-usage> ("YYYY-MM-DD": milliseconds), then fires "reddit-usage". Without the script,
+  //     there's no chart. ---
   function duration(ms) {
     const minutes = Math.round(ms / 60000);
     if (minutes < 1) return "<1m";
@@ -1056,56 +1089,55 @@
     todayTime.hidden = false;
     setClosed(Boolean(limit) && (todayMs || 0) >= limit * 60000, limit);
 
-    const year = now.getFullYear(), month = now.getMonth();
-    const daysInMonth = new Date(year, month + 1, 0).getDate();
-    const monthName = now.toLocaleString("en-US", { month: "long" });
-    const today = dayKey(now);
-
-    let total = 0, visited = 0;
-    const grid = el("div", { className: "cal-grid" });
-    "SMTWTFS".split("").forEach((d) => grid.append(el("div", { className: "cal-dow" }, d)));
-    for (let i = 0; i < new Date(year, month, 1).getDay(); i++) grid.append(el("div"));
-
-    for (let d = 1; d <= daysInMonth; d++) {
-      const key = dayKey(new Date(year, month, d));
-      const cell = el("div", { className: "cal-day" }, String(d));
-      if (key in usage) {
-        total += usage[key];
-        visited++;
-        cell.classList.add(`l${level(usage[key])}`);
-        cell.title = `${monthName} ${d}: ${duration(usage[key])} on Reddit`;
-        cell.dataset.note = `${monthName} ${d} · ${duration(usage[key])}`;
-      } else if (key > today) {
-        cell.classList.add("future");
-      } else {
-        cell.title = `${monthName} ${d}: no Reddit`;
-        cell.dataset.note = `${monthName} ${d} · none`;
-      }
-      if (key === today) cell.classList.add("today");
-      grid.append(cell);
+    // The last seven days, today on the right, each a bar as tall as the time spent, with the day's limit as a
+    // dashed line across. A bar over the limit is a lighter gray.
+    const days = [];
+    for (let back = 6; back >= 0; back--) {
+      const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - back);
+      days.push({ date, ms: usage[dayKey(date)] || 0, today: back === 0 });
     }
+    const total = days.reduce((sum, d) => sum + d.ms, 0);
+    const top = Math.max(limit * 60000, ...days.map((d) => d.ms), 15 * 60000) * 1.08;
 
-    // Tapping a day shows its time where the month's total is, for a few seconds
-    const summary = `${visited} ${visited === 1 ? "day" : "days"} · ${duration(total)}`;
+    const chart = el("div", { className: "week-chart" });
+    if (limit) {
+      chart.append(el("div", { className: "week-limit", style: `bottom: ${(limit * 60000 / top) * 100}%` },
+        el("span", {}, `${limit}m`)));
+    }
+    const bars = el("div", { className: "week-bars" });
+    for (const day of days) {
+      const name = day.date.toLocaleDateString("en-US", { weekday: "short" });
+      const note = `${day.today ? "Today" : name} · ${day.ms ? duration(day.ms) : "none"}`;
+      const bar = el("div", { className: `week-bar${limit && day.ms >= limit * 60000 ? " over" : ""}${day.ms ? "" : " empty"}`,
+                              style: `height: ${day.ms ? Math.max(3, (day.ms / top) * 100) : 0}%` });
+      const col = el("button", { type: "button", className: `week-day${day.today ? " today" : ""}`,
+                                 title: `${day.date.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}: ${day.ms ? duration(day.ms) : "no"} Reddit` },
+        el("div", { className: "week-track" }, bar), el("span", { className: "week-name" }, day.today ? "today" : name.slice(0, 1)));
+      col.dataset.note = note;
+      bars.append(col);
+    }
+    chart.append(bars);
+
+    // Tapping a day shows its time where the week's total is, for a few seconds
+    const summary = total ? `${duration(total)} this week` : "none this week";
     const headNote = el("span", {}, summary);
     let noteTimer;
-    grid.addEventListener("click", (event) => {
-      const cell = event.target.closest(".cal-day");
-      if (!cell || !cell.dataset.note) return;
-      const same = grid.querySelector(".picked") === cell;
-      grid.querySelectorAll(".picked").forEach((c) => c.classList.remove("picked"));
+    bars.addEventListener("click", (event) => {
+      const col = event.target.closest(".week-day");
+      if (!col) return;
+      const same = bars.querySelector(".picked") === col;
+      bars.querySelectorAll(".picked").forEach((c) => c.classList.remove("picked"));
       clearTimeout(noteTimer);
       if (same) { headNote.textContent = summary; return; }
-      cell.classList.add("picked");
-      headNote.textContent = cell.dataset.note;
-      noteTimer = setTimeout(() => { headNote.textContent = summary; cell.classList.remove("picked"); }, 4000);
+      col.classList.add("picked");
+      headNote.textContent = col.dataset.note;
+      noteTimer = setTimeout(() => { headNote.textContent = summary; col.classList.remove("picked"); }, 4000);
     });
 
     const box = document.getElementById("usage");
     box.replaceChildren(
-      el("div", { className: "cal-head" }, el("p", { className: "label" }, `Reddit in ${monthName}${sample ? " (sample)" : ""}`),
-         headNote),
-      grid);
+      el("div", { className: "cal-head" }, el("p", { className: "label" }, `Reddit this week${sample ? " (sample)" : ""}`), headNote),
+      chart);
     box.hidden = false;
   }
 
