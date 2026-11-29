@@ -68,10 +68,24 @@ def note_error(where, error):
     ERRORS.append(message)
 
 
-def fetch(url, timeout=30):
+_host_failures = {}  # A host that has failed twice in this build isn't asked again, so a slow one can't stall it.
+
+
+def fetch(url, timeout=20):
+    host = urllib.parse.urlsplit(url).netloc
+    if _host_failures.get(host, 0) >= 2:
+        raise RuntimeError(f"skipping {host}: failed twice already this build")
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "*/*"})
-    with urllib.request.urlopen(request, timeout=timeout) as response:
-        return response.read().decode("utf-8", "replace")
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return response.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as error:
+        if error.code != 404:
+            _host_failures[host] = _host_failures.get(host, 0) + 1
+        raise
+    except Exception:
+        _host_failures[host] = _host_failures.get(host, 0) + 1
+        raise
 
 
 def fetch_json(url, timeout=30):
@@ -180,7 +194,7 @@ def gutenberg_text(book_id):
         if host in _unreachable:
             continue
         try:
-            return fetch(url, timeout=30)
+            return fetch(url, timeout=45)
         except Exception as error:
             note_error(url, error)
             if not isinstance(error, urllib.error.HTTPError) or error.code != 404:
@@ -219,7 +233,7 @@ def painting(seed):
         _met_ids.extend(found.get("objectIDs") or [])
     if not _met_ids:
         return None
-    for attempt in range(8):
+    for attempt in range(4):
         object_id = _met_ids[(seed * 31 + attempt * 7) % len(_met_ids)]
         art = fetch_json(f"{MET}/objects/{object_id}")
         if art.get("isPublicDomain") and art.get("primaryImageSmall"):
