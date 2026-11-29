@@ -56,6 +56,14 @@
 
   .search input::placeholder { color: #ffffff4d; }
   .search input:focus { outline: none; background: #ffffff12; border-color: #ffffff40; }
+  .search.asked input { border-color: #ffffff40; }
+
+  .asked-hint {
+    margin: 10px 0 0;
+    text-align: center;
+    font-size: .8rem;
+    color: var(--faint);
+  }
 
   main {
     display: flex;
@@ -259,16 +267,30 @@
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
   }
 
-  // --- Search: r/name and u/name go straight there, anything else searches Reddit ---
-  document.querySelector(".search").addEventListener("submit", (event) => {
+  // --- Search: r/name and u/name go straight there, anything else searches Reddit. A subreddit opened from
+  //     here carries #via-home, which tells the Tampermonkey script it was meant. ---
+  const searchForm = document.querySelector(".search");
+  searchForm.addEventListener("submit", (event) => {
     event.preventDefault();
     const value = event.target.q.value.trim();
     if (!value) return;
     const m = value.match(/^\/?(r|u)\/([A-Za-z0-9_-]+)\/?$/i);
-    window.location.href = m
-      ? `https://www.reddit.com/${m[1].toLowerCase() === "u" ? "user" : "r"}/${m[2]}/`
-      : `https://www.reddit.com/search/?q=${encodeURIComponent(value)}`;
+    window.location.href = !m
+      ? `https://www.reddit.com/search/?q=${encodeURIComponent(value)}`
+      : m[1].toLowerCase() === "u"
+        ? `https://www.reddit.com/user/${m[2]}/`
+        : `https://www.reddit.com/r/${m[2]}/#via-home`;
   });
+
+  // Sent here from a subreddit's address (typed, or picked from history)? Have it ready: one Enter to go on.
+  const asked = new URLSearchParams(location.search).get("r");
+  if (asked && /^[A-Za-z0-9_-]+$/.test(asked)) {
+    searchForm.q.value = `r/${asked}`;
+    searchForm.classList.add("asked");
+    searchForm.after(el("p", { className: "asked-hint" }, `Press Enter to open r/${asked}, or don’t.`));
+    if (!matchMedia("(pointer: coarse)").matches) searchForm.q.focus();
+    history.replaceState(null, "", location.pathname);
+  }
 
   // --- A different quote each visit ---
   const quotes = (DATA && DATA.quotes) || [["Less, but better.", "Dieter Rams"]];
