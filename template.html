@@ -368,6 +368,11 @@
   .week-day.picked .week-name { color: var(--text); }
   .week-limit { position: absolute; left: 0; right: 0; height: 0; margin-bottom: 16px; border-top: 1px dashed #ffffff33;
                 pointer-events: none; }
+  /* A day without Reddit: a plain check on the baseline where its bar would be; today's fainter until it's over */
+  .week-check { position: absolute; left: 50%; bottom: 5px; width: 16px; height: 16px; transform: translateX(-50%); overflow: visible; }
+  .week-check path { fill: none; stroke: #ffffff80; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .week-check.so-far path { stroke: #ffffff40; }
+  .week-trend { margin: 10px 0 0; font-size: .7rem; color: var(--faint); }
   .week-limit span { position: absolute; left: calc(100% + 6px); top: -.5em; font-size: .56rem; line-height: 1; color: #ffffff57; white-space: nowrap; }
 
   /* The day's reading, under the quote: its first couple of lines, opened in place for the rest */
@@ -1090,13 +1095,24 @@
     setClosed(Boolean(limit) && (todayMs || 0) >= limit * 60000, limit);
 
     // The last seven days, today on the right, each a bar as tall as the time spent, with the day's limit as a
-    // dashed line across. A bar over the limit is a lighter gray.
+    // dashed line across. A bar over the limit is a lighter gray; a day without Reddit, a check.
     const days = [];
     for (let back = 6; back >= 0; back--) {
       const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - back);
       days.push({ date, ms: usage[dayKey(date)] || 0, today: back === 0 });
     }
     const total = days.reduce((sum, d) => sum + d.ms, 0);
+
+    function offMark(today) {
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("viewBox", "0 0 16 16");
+      svg.setAttribute("class", `week-check${today ? " so-far" : ""}`);
+      svg.setAttribute("aria-hidden", "true");
+      const tick = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      tick.setAttribute("d", "M2.5 8.5 6.3 12.2 13.5 4.2");
+      svg.append(tick);
+      return svg;
+    }
     const top = Math.max(limit * 60000, ...days.map((d) => d.ms), 15 * 60000) * 1.08;
 
     const chart = el("div", { className: "week-chart" });
@@ -1107,12 +1123,17 @@
     const bars = el("div", { className: "week-bars" });
     for (const day of days) {
       const name = day.date.toLocaleDateString("en-US", { weekday: "short" });
-      const note = `${day.today ? "Today" : name} · ${day.ms ? duration(day.ms) : "none"}`;
+      // A day without Reddit gets a check on the baseline where its bar would be: something kept, not a gap.
+      // Today's is hollow until the day is over, since it can still change.
+      const off = !(dayKey(day.date) in usage);
+      const note = `${day.today ? "Today" : name} · ${day.ms ? duration(day.ms) : off ? (day.today ? "none so far" : "no Reddit") : "under a minute"}`;
       const bar = el("div", { className: `week-bar${limit && day.ms >= limit * 60000 ? " over" : ""}${day.ms ? "" : " empty"}`,
                               style: `height: ${day.ms ? Math.max(3, (day.ms / top) * 100) : 0}%` });
       const col = el("button", { type: "button", className: `week-day${day.today ? " today" : ""}`,
                                  title: `${day.date.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}: ${day.ms ? duration(day.ms) : "no"} Reddit` },
-        el("div", { className: "week-track" }, bar), el("span", { className: "week-name" }, day.today ? "today" : name.slice(0, 1)));
+        el("div", { className: "week-track" }, bar, off ? offMark(day.today) : ""),
+        el("span", { className: "week-name" }, day.today ? "today" : name.slice(0, 1)));
+      if (off) col.classList.add("off");
       col.dataset.note = note;
       bars.append(col);
     }
@@ -1134,10 +1155,28 @@
       noteTimer = setTimeout(() => { headNote.textContent = summary; col.classList.remove("picked"); }, 4000);
     });
 
+    // Under the bars, the two things they don't show: whether this week is better than last, and the habit.
+    // A day "without Reddit" is one with no time recorded at all.
+    const dayMs = (back) => usage[dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - back))];
+    let lastWeek = 0;
+    for (let back = 7; back <= 13; back++) lastWeek += dayMs(back) || 0;
+    let change = "";
+    if (lastWeek && total) {
+      const pct = Math.round(((total - lastWeek) / lastWeek) * 100);
+      change = Math.abs(pct) < 3 ? "same as last week" : `${pct < 0 ? "down" : "up"} ${Math.abs(pct)}% from last week`;
+    } else if (lastWeek && !total) change = "none this week, after " + duration(lastWeek) + " last week";
+    else if (!lastWeek && total) change = "none last week";
+    let streak = 0;
+    while (streak < 400 && dayMs(streak) === undefined) streak++;
+    const offThisWeek = days.filter((d) => !(dayKey(d.date) in usage)).length;
+    const habit = streak ? `${streak} day${streak === 1 ? "" : "s"} without Reddit`
+      : offThisWeek ? `${offThisWeek} day${offThisWeek === 1 ? "" : "s"} off this week` : "";
+    const trend = [change, habit].filter(Boolean).join(" · ");
+
     const box = document.getElementById("usage");
     box.replaceChildren(
       el("div", { className: "cal-head" }, el("p", { className: "label" }, `Reddit this week${sample ? " (sample)" : ""}`), headNote),
-      chart);
+      chart, trend ? el("p", { className: "week-trend" }, trend) : "");
     box.hidden = false;
   }
 
