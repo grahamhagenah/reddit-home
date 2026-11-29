@@ -12,15 +12,18 @@
 <style>
   :root {
     --bg: #0e1113;
+    --card: #ffffff06;
+    --card-line: #ffffff10;
     --text: #f2f2f2;
     --soft: #ffffffd9;
     --faint: #ffffff80;
+    --dim: #ffffff4d;
     --line: #ffffff14;
     --accent: #ff4500;
     --serif: ui-serif, Georgia, "Times New Roman", serif;
   }
 
-  * { box-sizing: border-box; }
+  * { box-sizing: border-box; min-width: 0; }
 
   html { background: var(--bg); color-scheme: dark; }
 
@@ -30,118 +33,160 @@
     color: var(--text);
     font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
   }
 
   a { color: inherit; }
 
-  /* Thin, quiet search bar: the only way back into Reddit */
-  .search {
+  /* --- Top bar: the date, and a quiet way back into Reddit --- */
+  .top {
     display: flex;
-    justify-content: center;
-    padding: max(10px, env(safe-area-inset-top)) 16px 0;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: max(18px, env(safe-area-inset-top)) max(20px, 4vw) 0;
   }
 
+  .today { font-size: .9rem; color: var(--faint); }
+  .today strong { color: var(--text); font-weight: 600; }
+
+  .search { position: relative; }
+
   .search input {
-    width: min(460px, 100%);
-    height: 38px;
-    padding: 0 18px;
+    width: 200px;
+    height: 32px;
+    padding: 0 12px 0 30px;
     font: inherit;
     font-size: 16px; /* 16px+ keeps iPhone from zooming in */
     color: var(--text);
-    background: #ffffff08;
-    border: 1px solid var(--line);
-    border-radius: 50px;
-    transition: background-color .15s, border-color .15s;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    transition: background-color .15s, border-color .15s, width .2s;
   }
 
-  .search input::placeholder { color: #ffffff4d; }
-  .search input:focus { outline: none; background: #ffffff12; border-color: #ffffff40; }
-  .search.asked input { border-color: #ffffff40; }
+  .search::before {
+    content: "";
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    width: 9px;
+    height: 9px;
+    border: 1.5px solid var(--dim);
+    border-radius: 50%;
+    transform: translateY(-60%);
+    pointer-events: none;
+  }
+
+  .search::after {
+    content: "";
+    position: absolute;
+    left: 19px;
+    top: 50%;
+    width: 1.5px;
+    height: 5px;
+    background: var(--dim);
+    transform: translateY(1px) rotate(-45deg);
+    pointer-events: none;
+  }
+
+  .search input::placeholder { color: #ffffff38; }
+  .search input:hover { background: #ffffff06; }
+  .search input:focus, .search.asked input {
+    outline: none;
+    width: 260px;
+    background: #ffffff0a;
+    border-color: #ffffff24;
+  }
 
   .asked-hint {
-    margin: 10px 0 0;
-    text-align: center;
+    max-width: 1200px;
+    margin: 8px auto 0;
+    padding: 0 max(20px, 4vw);
+    text-align: right;
     font-size: .8rem;
     color: var(--faint);
   }
 
-  main {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 32px;
-    padding: 64px max(24px, 6vw) 72px;
-    text-align: center;
+  /* --- Dashboard: reading on the left, the rest stacked on the right --- */
+  .dash {
+    display: grid;
+    grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 28px max(20px, 4vw) 48px;
   }
 
-  /* Quote */
-  .quote {
-    max-width: 680px;
-    margin: 0;
-    font-family: var(--serif);
-    font-size: clamp(1.6rem, 6.5vw, 2.4rem);
-    line-height: 1.35;
-    text-wrap: balance;
+  .side { display: grid; gap: 20px; }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--card-line);
+    border-radius: 14px;
+    padding: 24px;
   }
 
-  .quote-author { margin-top: -12px; font-size: clamp(1.05rem, 4vw, 1.2rem); }
-  .quote-author a { color: var(--accent); text-decoration: none; }
-  .quote-author a:hover { text-decoration: underline; }
+  .card[hidden] { display: none; }
 
-  /* Call to action */
-  .cta {
-    display: inline-flex;
-    align-items: center;
-    padding: 16px 28px;
-    border-radius: 50px;
-    background: var(--accent);
-    color: #fff;
-    font-size: 1.1rem;
-    font-weight: 600;
-    text-decoration: none;
-    box-shadow: 0 6px 20px #ff450040;
-    transition: transform .15s, background-color .15s;
-  }
-
-  .cta:hover, .cta:active { background: #ff5a1f; transform: translateY(-1px); }
-
-  /* Today's reading */
-  .daily {
-    width: 100%;
-    max-width: 620px;
-    padding-top: 36px;
-    border-top: 1px solid var(--line);
-    text-align: left;
-  }
-
-  .daily[hidden] { display: none; }
-
-  .daily .label {
+  .label {
     margin: 0 0 14px;
-    font-family: inherit;
-    line-height: 1.5;
     font-size: .72rem;
     letter-spacing: .1em;
     text-transform: uppercase;
     color: var(--faint);
   }
 
+  /* Quote */
+  .quote {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: clamp(1.35rem, 2.4vw, 1.65rem);
+    line-height: 1.35;
+    text-wrap: pretty;
+  }
+
+  .quote-author { margin-top: 14px; font-size: .95rem; color: var(--faint); }
+  .quote-author a { color: var(--accent); text-decoration: none; }
+  .quote-author a:hover { text-decoration: underline; }
+
+  /* News: the way out, the one bright thing on the page */
+  .news {
+    display: block;
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    text-decoration: none;
+    box-shadow: 0 10px 30px #ff450030;
+    transition: transform .15s, background-color .15s;
+  }
+
+  .news:hover, .news:active { background: #ff5a1f; transform: translateY(-2px); }
+  .news .label { color: #ffffffb3; margin-bottom: 6px; }
+  .news strong { display: block; font-size: 1.35rem; line-height: 1.25; }
+  .news span.sub { display: block; margin-top: 6px; font-size: .85rem; color: #ffffffb3; }
+
+  /* Today's reading */
   .daily h2 {
     margin: 0 0 4px;
     font-family: var(--serif);
-    font-size: 1.55rem;
+    font-size: clamp(1.5rem, 2.6vw, 1.9rem);
     font-weight: 600;
-    line-height: 1.25;
+    line-height: 1.2;
   }
 
   .daily h2 a { text-decoration: none; }
   .daily h2 a:hover { text-decoration: underline; }
-  .daily .byline { margin: 0 0 22px; font-family: inherit; font-size: 1rem; line-height: 1.5; color: var(--faint); }
+  .daily .byline { margin: 0 0 22px; font-size: 1rem; color: var(--faint); }
 
-  .daily p, .poem {
+  .daily p:not(.label):not(.byline), .poem {
     margin: 0 0 1em;
+    max-width: 68ch;
     font-family: var(--serif);
-    font-size: 1.14rem;
+    font-size: 1.12rem;
     line-height: 1.75;
     color: var(--soft);
   }
@@ -150,39 +195,32 @@
 
   .daily img {
     display: block;
-    width: 100%;
-    max-height: 72vh;
-    object-fit: contain;
-    margin: 0 0 18px;
-    border-radius: 6px;
+    width: calc(100% + 48px);
+    max-width: none;
+    max-height: 70vh;
+    margin: -24px -24px 22px;
+    object-fit: cover;
+    border-radius: 13px 13px 0 0;
+    background: #ffffff08;
   }
+
 
   .more { color: var(--accent); text-decoration: none; }
   .more:hover { text-decoration: underline; }
 
   /* Calendar of Reddit time this month, drawn from data the Tampermonkey script hands over */
-  .usage {
-    width: 100%;
-    max-width: 300px;
-    padding-top: 32px;
-    border-top: 1px solid var(--line);
-    text-align: left;
-  }
-
-  .usage[hidden] { display: none; }
-
   .cal-head {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
     gap: 12px;
-    margin-bottom: 12px;
-    font-size: .85rem;
+    margin-bottom: 14px;
   }
 
-  .cal-head span { color: var(--faint); }
+  .cal-head .label { margin: 0; }
+  .cal-head span { font-size: .85rem; color: var(--faint); }
 
-  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
   .cal-dow { padding-bottom: 2px; font-size: .62rem; text-align: center; color: #ffffff66; }
 
   .cal-day {
@@ -192,12 +230,13 @@
     justify-content: center;
     border-radius: 4px;
     background: #ffffff0d;
-    font-size: .62rem;
+    font-size: .65rem;
     color: #ffffff4d;
   }
 
   .cal-day.future { background: transparent; }
   .cal-day.today { outline: 1px solid #ffffff80; outline-offset: -1px; }
+  .l0 { background: #ffffff0d; }
   .l1 { background: #ff450040; color: #ffffffa0; }
   .l2 { background: #ff450073; color: #ffffffc0; }
   .l3 { background: #ff4500b3; color: #fff; }
@@ -208,41 +247,68 @@
     justify-content: flex-end;
     align-items: center;
     gap: 3px;
-    margin-top: 10px;
+    margin-top: 12px;
     font-size: .62rem;
     color: var(--faint);
   }
 
   .cal-legend i { width: 10px; height: 10px; border-radius: 2px; }
-  .l0 { background: #ffffff0d; }
 
   footer {
-    padding: 0 24px max(32px, env(safe-area-inset-bottom));
-    text-align: center;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 max(20px, 4vw) max(32px, env(safe-area-inset-bottom));
     font-size: .72rem;
-    color: #ffffff59;
+    color: #ffffff4d;
   }
 
   footer a { text-decoration: none; }
   footer a:hover { text-decoration: underline; }
+
+  /* --- Phones and narrow windows: one column, quote first, then the reading --- */
+  @media (max-width: 820px) {
+    .dash { grid-template-columns: minmax(0, 1fr); gap: 14px; padding-top: 18px; }
+    .side { display: contents; }
+    .quote-card { order: -2; }
+    .daily { order: -1; }
+    .card { padding: 20px; }
+    .daily img { width: calc(100% + 40px); margin: -20px -20px 20px; }
+    .search input { width: 150px; }
+    .search input:focus, .search.asked input { width: 200px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
 </style>
 </head>
 <body>
 
-<form class="search" action="https://www.reddit.com/search/" method="get" autocomplete="off">
-  <input type="text" name="q" placeholder="Search or r/subreddit" aria-label="Search Reddit or go to a subreddit"
-         autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
-</form>
+<header class="top">
+  <div class="today" id="today"></div>
+  <form class="search" action="https://www.reddit.com/search/" method="get" autocomplete="off">
+    <input type="text" name="q" placeholder="r/…" aria-label="Search Reddit or go to a subreddit"
+           autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
+  </form>
+</header>
 
-<main>
-  <blockquote class="quote" id="quote"></blockquote>
-  <div class="quote-author" id="quote-author"></div>
+<main class="dash">
+  <section class="card daily" id="daily" hidden></section>
 
-  <section class="daily" id="daily" hidden></section>
+  <div class="side">
+    <section class="card quote-card">
+      <blockquote class="quote" id="quote"></blockquote>
+      <div class="quote-author" id="quote-author"></div>
+    </section>
 
-  <a class="cta" href="https://news.grahamhagenah.com">Read the news instead →</a>
+    <a class="card news" href="https://news.grahamhagenah.com">
+      <p class="label">Instead</p>
+      <strong>Read the news →</strong>
+      <span class="sub">news.grahamhagenah.com</span>
+    </a>
 
-  <section class="usage" id="usage" hidden></section>
+    <section class="card usage" id="usage" hidden></section>
+  </div>
 </main>
 
 <footer id="credits"></footer>
@@ -268,6 +334,12 @@
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
   }
 
+  // --- The date ---
+  const now = new Date();
+  document.getElementById("today").append(
+    el("strong", {}, now.toLocaleDateString("en-US", { weekday: "long" })), ", ",
+    now.toLocaleDateString("en-US", { month: "long", day: "numeric" }));
+
   // --- Search: r/name and u/name go straight there, anything else searches Reddit. A subreddit opened from
   //     here carries #via-home, which tells the Tampermonkey script it was meant. ---
   const searchForm = document.querySelector(".search");
@@ -288,7 +360,7 @@
   if (asked && /^[A-Za-z0-9_-]+$/.test(asked)) {
     searchForm.q.value = `r/${asked}`;
     searchForm.classList.add("asked");
-    searchForm.after(el("p", { className: "asked-hint" }, `Press Enter to open r/${asked}, or don’t.`));
+    document.querySelector(".top").after(el("p", { className: "asked-hint" }, `Press Enter to open r/${asked}, or don’t.`));
     if (!matchMedia("(pointer: coarse)").matches) searchForm.q.focus();
     history.replaceState(null, "", location.pathname);
   }
@@ -315,23 +387,23 @@
   function renderDaily(item) {
     const box = document.getElementById("daily");
     if (!item) return;
-    box.append(el("p", { className: "label" }, LABELS[item.kind] || "Today"));
+    const label = el("p", { className: "label" }, LABELS[item.kind] || "Today");
 
     if (item.kind === "passage") {
-      box.append(el("h2", {}, item.title), el("p", { className: "byline" }, item.author));
+      box.append(label, el("h2", {}, item.title), el("p", { className: "byline" }, item.author));
       item.paragraphs.forEach((text) => box.append(el("p", {}, text)));
       box.append(link("Keep reading →", item.link, "more"));
     } else if (item.kind === "painting") {
-      box.append(link(el("img", { src: item.image, alt: item.title, loading: "lazy" }), item.link));
+      box.append(link(el("img", { src: item.image, alt: item.title, loading: "lazy" }), item.link), label);
       box.append(el("h2", {}, link(item.title, item.link)),
                  el("p", { className: "byline" }, [item.author, item.date].filter(Boolean).join(", ")));
       box.append(link("See it at the museum →", item.link, "more"));
     } else if (item.kind === "poem") {
-      box.append(el("h2", {}, item.title), el("p", { className: "byline" }, item.author));
+      box.append(label, el("h2", {}, item.title), el("p", { className: "byline" }, item.author));
       box.append(el("div", { className: "poem" }, ...item.lines.map((line) => el("div", {}, line))));
     } else if (item.kind === "wikipedia") {
       if (item.image) box.append(link(el("img", { src: item.image, alt: "", loading: "lazy" }), item.link));
-      box.append(el("h2", {}, link(item.title, item.link)), el("p", {}, item.extract));
+      box.append(label, el("h2", {}, link(item.title, item.link)), el("p", {}, item.extract));
       box.append(link("Read the article →", item.link, "more"));
     }
     box.hidden = false;
@@ -397,7 +469,7 @@
 
     const box = document.getElementById("usage");
     box.replaceChildren(
-      el("div", { className: "cal-head" }, el("strong", {}, `Reddit in ${monthName}`),
+      el("div", { className: "cal-head" }, el("p", { className: "label" }, `Reddit in ${monthName}`),
          el("span", {}, `${visited} ${visited === 1 ? "day" : "days"} · ${duration(total)}`)),
       grid, legend);
     box.hidden = false;
