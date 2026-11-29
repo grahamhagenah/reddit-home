@@ -31,8 +31,8 @@ DAYS_AHEAD = 7  # Days built in advance, so a missed scheduled build doesn't lea
 USER_AGENT = f"reddit-home/1.0 (https://{DOMAIN}; a personal homepage)"
 CACHE = ROOT / "cache" / "books"  # Books already downloaded; GitHub keeps this folder between builds.
 
-# A different kind of thing each day, in this order.
-ROTATION = ["passage", "painting", "poem", "wikipedia"]
+# A different kind of reading each day, in this order. A work of art has its own card every day.
+ROTATION = ["passage", "poem", "wikipedia"]
 
 # The daily passage comes from one of these (Project Gutenberg ids). Title and author come from the book's
 # own header, so these names are only for reading this list.
@@ -244,7 +244,7 @@ _paintings = []
 
 
 def aic_search(query):
-    params = json.dumps({**query, "fields": AIC_FIELDS, "limit": 100}, separators=(",", ":"))
+    params = json.dumps({"fields": AIC_FIELDS + ["artwork_type_title"], "limit": 100, **query}, separators=(",", ":"))
     return fetch_json(f"{AIC}?params={urllib.parse.quote(params)}").get("data") or []
 
 
@@ -254,20 +254,36 @@ def parse_painting(art):
     artist = (art.get("artist_display") or "Unknown artist").split("\n")[0].strip()
     return {"kind": "painting", "title": art.get("title", ""), "author": artist,
             "date": art.get("date_display", ""),
+            "type": art.get("artwork_type_title", ""),
             "image": f"https://www.artic.edu/iiif/2/{art['image_id']}/full/843,/0/default.jpg",
             "link": f"https://www.artic.edu/artworks/{art['id']}", "source": "the Art Institute of Chicago"}
 
 
 def painting(seed):
+    """A painting or photograph from the museum's essentials: the works it counts among its best and most
+    important, in the public domain. Real art, not stock landscapes."""
     if not _paintings:
-        # The museum's best-known public-domain paintings; failing that, any public-domain painting.
-        found = aic_search({"query": {"bool": {"must": [{"term": {"is_public_domain": True}},
-                                                        {"term": {"is_boosted": True}},
-                                                        {"term": {"artwork_type_id": 1}}]}}})
-        if len(found) < 10:
-            found = aic_search({"q": "painting", "query": {"term": {"is_public_domain": True}}})
-        _paintings.extend(p for p in (parse_painting(a) for a in found) if p)
-    return _paintings[(seed * 31) % len(_paintings)] if _paintings else None
+        essentials = [{"term": {"is_public_domain": True}}, {"term": {"is_boosted": True}}]
+        kinds = {"bool": {"should": [{"match": {"artwork_type_title": "Painting"}},
+                                     {"match": {"artwork_type_title": "Photograph"}}],
+                          "minimum_should_match": 1}}
+        found = []
+        for page in (1, 2, 3):
+            try:
+                found += aic_search({"query": {"bool": {"must": essentials + [kinds]}}, "page": page})
+            except Exception as error:
+                note_error(f"art page {page}", error)
+                break
+        if len(found) < 20:  # Fall back to the essential paintings alone, which is known to work.
+            found += aic_search({"query": {"bool": {"must": essentials + [{"term": {"artwork_type_id": 1}}]}}})
+        seen = set()
+        for art in found:
+            item = parse_painting(art)
+            if item and item["link"] not in seen:
+                seen.add(item["link"])
+                _paintings.append(item)
+        _paintings.sort(key=lambda p: p["link"])  # A stable order, so a day's pick doesn't change between builds.
+    return _paintings[(seed * 37) % len(_paintings)] if _paintings else None
 
 
 # --- Poem -----------------------------------------------------------------------------------------------
@@ -370,8 +386,7 @@ def wikipedia(day):
 def daily_item(day):
     """The day's kind from the rotation, or the next kind along if that one can't be had today."""
     seed = day.toordinal()
-    makers = {"passage": lambda: passage(seed), "painting": lambda: painting(seed),
-              "poem": lambda: poem(seed), "wikipedia": lambda: wikipedia(day)}
+    makers = {"passage": lambda: passage(seed), "poem": lambda: poem(seed), "wikipedia": lambda: wikipedia(day)}
     for step in range(len(ROTATION)):
         kind = ROTATION[(seed + step) % len(ROTATION)]
         try:
@@ -395,14 +410,15 @@ def write_page(data):
     (OUT / "index.html").write_text(page)
     (OUT / "CNAME").write_text(DOMAIN + "\n")
     (OUT / "status.json").write_text(json.dumps(
-        {"built": data["built"], "days": {k: v["kind"] for k, v in data["days"].items()}, "errors": ERRORS},
+        {"built": data["built"], "days": {k: v["kind"] for k, v in data["days"].items()},
+         "art": {k: f"{v['title']} — {v['author']}" for k, v in data.get("art", {}).items()}, "errors": ERRORS},
         indent=1))
     print(f"wrote {OUT / 'index.html'}: {len(data['quotes'])} quotes, days {sorted(data['days'])}")
 
 
 def build():
     today = datetime.now(TZ).date()
-    days = {}
+    days, art = {}, {}
     # From yesterday, for anywhere it's still yesterday, through the next week.
     started = time.monotonic()
     for offset in range(-1, DAYS_AHEAD):
@@ -413,7 +429,14 @@ def build():
         item = daily_item(day)
         if item:
             days[day.isoformat()] = item
-    write_page({"quotes": quotes(), "days": days, "built": datetime.now(TZ).isoformat(timespec="minutes")})
+        try:
+            work = painting(day.toordinal())
+            if work:
+                art[day.isoformat()] = work
+        except Exception as error:
+            note_error(f"{day} art", error)
+    write_page({"quotes": quotes(), "days": days, "art": art,
+                "built": datetime.now(TZ).isoformat(timespec="minutes")})
 
 
 def build_sample():
@@ -425,9 +448,6 @@ def build_sample():
                         "facts of life, and see if I could not learn what it had to teach, and not, when I came "
                         "to die, discover that I had not lived."] * 3,
          "link": "https://www.gutenberg.org/ebooks/205", "source": "Project Gutenberg"},
-        {"kind": "painting", "title": "A Sunday on La Grande Jatte — 1884", "author": "Georges Seurat",
-         "date": "1884–86", "image": "", "link": "https://www.artic.edu/artworks/27992",
-         "source": "the Art Institute of Chicago"},
         {"kind": "poem", "title": "Ozymandias", "author": "Percy Bysshe Shelley",
          "lines": ["I met a traveller from an antique land,", "Who said—“Two vast and trunkless legs of stone",
                    "Stand in the desert. . . . Near them, on the sand,", "",
@@ -437,8 +457,13 @@ def build_sample():
          "extract": "A sample of what Wikipedia's featured article looks like here: a paragraph or so of summary.",
          "image": "", "link": "https://en.wikipedia.org/wiki/Main_Page", "source": "Wikipedia"},
     ]
-    days = {(today + timedelta(days=n)).isoformat(): samples[(today.toordinal() + n) % 4] for n in range(-1, 7)}
-    write_page({"quotes": FALLBACK_QUOTES, "days": days, "built": "sample"})
+    work = {"kind": "painting", "title": "A Sunday on La Grande Jatte — 1884", "author": "Georges Seurat",
+            "date": "1884–86", "type": "Painting", "image": "", "link": "https://www.artic.edu/artworks/27992",
+            "source": "the Art Institute of Chicago"}
+    dates = [(today + timedelta(days=n)) for n in range(-1, 7)]
+    days = {d.isoformat(): samples[d.toordinal() % len(samples)] for d in dates}
+    write_page({"quotes": FALLBACK_QUOTES, "days": days, "art": {d.isoformat(): work for d in dates},
+                "built": "sample"})
 
 
 if __name__ == "__main__":
