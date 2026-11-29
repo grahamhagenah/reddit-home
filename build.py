@@ -58,8 +58,17 @@ FALLBACK_QUOTES = [
 ]
 
 
+ERRORS = []  # What went wrong this build, published as status.json for a look without the Actions logs.
+
+
+def note_error(where, error):
+    message = f"{where}: {type(error).__name__}: {error}"
+    print(message, file=sys.stderr)
+    ERRORS.append(message)
+
+
 def fetch(url, timeout=30):
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "*/*"})
     with urllib.request.urlopen(request, timeout=timeout) as response:
         return response.read().decode("utf-8", "replace")
 
@@ -82,7 +91,7 @@ def quotes():
         if found:
             return found
     except Exception as error:
-        print(f"quotes: {error}", file=sys.stderr)
+        note_error("quotes", error)
     return FALLBACK_QUOTES
 
 
@@ -150,11 +159,31 @@ def parse_passage(text, seed, words=PASSAGE_WORDS):
 
 _books = {}
 
+# Gutenberg's main site sometimes turns away servers like GitHub's, so its mirrors are tried too.
+GUTENBERG_URLS = [
+    "https://www.gutenberg.org/cache/epub/{id}/pg{id}.txt",
+    "https://gutenberg.pglaf.org/cache/epub/{id}/pg{id}.txt",
+    "https://aleph.pglaf.org/cache/epub/{id}/pg{id}.txt",
+    "https://www.gutenberg.org/files/{id}/{id}-0.txt",
+]
+
+
+def gutenberg_text(book_id):
+    last = None
+    for pattern in GUTENBERG_URLS:
+        url = pattern.format(id=book_id)
+        try:
+            return fetch(url, timeout=60)
+        except Exception as error:
+            note_error(url, error)
+            last = error
+    raise last
+
 
 def passage(seed):
     book_id = BOOKS[seed % len(BOOKS)][0]
     if book_id not in _books:
-        _books[book_id] = fetch(f"https://www.gutenberg.org/cache/epub/{book_id}/pg{book_id}.txt", timeout=60)
+        _books[book_id] = gutenberg_text(book_id)
     item = parse_passage(_books[book_id], seed)
     if item:
         item["link"] = f"https://www.gutenberg.org/ebooks/{book_id}"
@@ -281,7 +310,7 @@ def daily_item(day):
             if item:
                 return item
         except Exception as error:
-            print(f"{day} {kind}: {error}", file=sys.stderr)
+            note_error(f"{day} {kind}", error)
     return None
 
 
@@ -296,6 +325,9 @@ def write_page(data):
     OUT.mkdir(exist_ok=True)
     (OUT / "index.html").write_text(page)
     (OUT / "CNAME").write_text(DOMAIN + "\n")
+    (OUT / "status.json").write_text(json.dumps(
+        {"built": data["built"], "days": {k: v["kind"] for k, v in data["days"].items()}, "errors": ERRORS},
+        indent=1))
     print(f"wrote {OUT / 'index.html'}: {len(data['quotes'])} quotes, days {sorted(data['days'])}")
 
 
