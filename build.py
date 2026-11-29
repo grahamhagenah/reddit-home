@@ -13,6 +13,7 @@ Standard library only.
 import json
 import re
 import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta
@@ -168,14 +169,22 @@ GUTENBERG_URLS = [
 ]
 
 
+_unreachable = set()  # Hosts that failed this build, so they aren't waited on again for every day.
+
+
 def gutenberg_text(book_id):
-    last = None
+    last = RuntimeError("no Gutenberg mirror reachable")
     for pattern in GUTENBERG_URLS:
         url = pattern.format(id=book_id)
+        host = urllib.parse.urlsplit(url).netloc
+        if host in _unreachable:
+            continue
         try:
-            return fetch(url, timeout=60)
+            return fetch(url, timeout=30)
         except Exception as error:
             note_error(url, error)
+            if not isinstance(error, urllib.error.HTTPError) or error.code != 404:
+                _unreachable.add(host)
             last = error
     raise last
 
@@ -198,10 +207,18 @@ _met_ids = []
 
 
 def painting(seed):
+    if "met" in _unreachable:
+        return None
     if not _met_ids:
         # Highlights of European Paintings, with images.
-        found = fetch_json(f"{MET}/search?isHighlight=true&hasImages=true&departmentId=11&q=painting")
+        try:
+            found = fetch_json(f"{MET}/search?isHighlight=true&hasImages=true&departmentId=11&q=painting")
+        except Exception:
+            _unreachable.add("met")
+            raise
         _met_ids.extend(found.get("objectIDs") or [])
+    if not _met_ids:
+        return None
     for attempt in range(8):
         object_id = _met_ids[(seed * 31 + attempt * 7) % len(_met_ids)]
         art = fetch_json(f"{MET}/objects/{object_id}")
