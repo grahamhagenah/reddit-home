@@ -2,18 +2,23 @@
 
 Where Reddit's homepage sends me instead: [reddit.grahamhagenah.com](https://reddit.grahamhagenah.com).
 
-A dashboard:
+A painting filling the screen, with a quiet column beside it:
 
 - A painting or photograph of the day, from the [Art Institute of Chicago](https://api.artic.edu/docs/)'s
-  essential public-domain works, served from this site
-- Something to read each day, rotating through a passage from a classic book
-  ([Project Gutenberg](https://www.gutenberg.org)), a poem ([PoetryDB](https://poetrydb.org)) and Wikipedia's
-  featured article
-- A quote, different every visit ([ZenQuotes](https://zenquotes.io))
-- A button to [my news page](https://news.grahamhagenah.com)
-- A Reddit card: a quiet search bar back into Reddit (`r/name` or `u/name` goes straight there, anything else
-  searches), and a calendar of my Reddit time this month from what the
-  [Simple Reddit userscript](https://github.com/grahamhagenah/simple-reddit) records
+  essential public-domain works, served from this site, in a frame drawn in CSS that's different each visit.
+  Click it to look closely full screen: zoom and drag around it, with a timer, and the time you've spent with
+  each painting kept in the browser
+- A quote of the day ([ZenQuotes](https://zenquotes.io)), the same all day and not repeated for months
+- The latest three posts from [my news page](https://news.grahamhagenah.com), refreshed from its feed on
+  each visit
+- A calendar of my Reddit time this month from what the
+  [Simple Reddit userscript](https://github.com/grahamhagenah/simple-reddit) records (on localhost, a labeled
+  sample), and a quiet search bar back into Reddit (`r/name` or `u/name` goes straight there, anything else
+  searches)
+
+The build still makes something to read each day, rotating through a passage from a classic book
+([Project Gutenberg](https://www.gutenberg.org)), a poem ([PoetryDB](https://poetrydb.org)) and Wikipedia's
+featured article, but the page doesn't show it for now.
 
 Reddit's homepage, Popular and All redirect here through that userscript.
 
@@ -28,5 +33,7 @@ a week ahead means a skipped scheduled run never leaves the page stale.
     python3 -m unittest         # the readers, against saved samples
 
 Each build publishes `status.json` alongside the page: which kind each day got, and anything that failed.
+
+Each day's quote is kept in `cache/quotes.json`, which GitHub keeps between builds along with the books.
 
 Standard library only. The books, rotation and passage length are at the top of `build.py`.

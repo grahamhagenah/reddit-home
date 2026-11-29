@@ -119,16 +119,17 @@ def localize_images(items):
     folder = OUT / "img"
     folder.mkdir(parents=True, exist_ok=True)
     for item in items:
-        url = item.get("image") or ""
-        if not url.startswith("http"):
-            continue
-        name = hashlib.sha1(url.encode()).hexdigest()[:16] + ".jpg"
-        try:
-            if not (folder / name).exists():
-                (folder / name).write_bytes(fetch_bytes(url))
-            item["image"] = f"img/{name}"
-        except Exception as error:
-            note_error(f"image {url}", error)
+        for key in ("image", "large"):
+            url = item.get(key) or ""
+            if not url.startswith("http"):
+                continue
+            name = hashlib.sha1(url.encode()).hexdigest()[:16] + ".jpg"
+            try:
+                if not (folder / name).exists():
+                    (folder / name).write_bytes(fetch_bytes(url, timeout=60))
+                item[key] = f"img/{name}"
+            except Exception as error:
+                note_error(f"image {url}", error)
 
 
 def fetch_json(url, timeout=30):
@@ -151,6 +152,34 @@ def quotes():
     except Exception as error:
         note_error("quotes", error)
     return FALLBACK_QUOTES
+
+
+QUOTE_LOG = ROOT / "cache" / "quotes.json"  # Each day's quote once chosen, kept between builds like the books.
+QUOTE_MEMORY_DAYS = 120  # A quote isn't used again within this many days.
+
+
+def quotes_by_day(days, found, log_path=QUOTE_LOG):
+    """One quote for each of `days` (ISO dates). A day that already has one keeps it, so the quote doesn't change
+    when the page is rebuilt later that day; a new day gets the first of `found` not used recently."""
+    try:
+        log = json.loads(log_path.read_text())
+    except Exception:
+        log = {}
+    first = min(days) if days else ""
+    oldest = (datetime.fromisoformat(first) - timedelta(days=QUOTE_MEMORY_DAYS)).date().isoformat() if first else ""
+    log = {day: quote for day, quote in log.items() if day >= oldest}
+    used = {quote[0] for quote in log.values()}
+    fresh = [quote for quote in found if quote[0] not in used]
+    for day in sorted(days):
+        if day not in log:
+            # Out of new ones (a small batch, or the fallbacks): reuse, by date, rather than leave a day bare.
+            log[day] = fresh.pop(0) if fresh else found[datetime.fromisoformat(day).toordinal() % len(found)]
+    try:
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        log_path.write_text(json.dumps(log, ensure_ascii=False, indent=1, sort_keys=True))
+    except Exception as error:
+        note_error("quote log", error)
+    return {day: log[day] for day in days}
 
 
 # --- Passage from a book --------------------------------------------------------------------------------
@@ -295,6 +324,9 @@ def parse_painting(art):
             "date": art.get("date_display", ""),
             "type": art.get("artwork_type_title", ""),
             "image": f"https://www.artic.edu/iiif/2/{art['image_id']}/full/843,/0/default.jpg",
+            # Twice the size, for the painting shown full screen. The museum's server turns browsers away, so
+            # this is copied into the site like the smaller one.
+            "large": f"https://www.artic.edu/iiif/2/{art['image_id']}/full/1686,/0/default.jpg",
             "link": f"https://www.artic.edu/artworks/{art['id']}", "source": "the Art Institute of Chicago"}
 
 
@@ -422,6 +454,35 @@ def wikipedia(day):
     return parse_featured(found.get("parse", {}).get("text", ""))
 
 
+# --- The news page's latest posts ---------------------------------------------------------------------
+
+NEWS_FEED = "https://news.grahamhagenah.com/feed.xml"
+NEWS_COUNT = 3
+
+
+def parse_news(xml_text, count=NEWS_COUNT):
+    """The first `count` posts in the news page's RSS feed (newest first): title, link and the site's name."""
+    import xml.etree.ElementTree as ET
+    creator = "{http://purl.org/dc/elements/1.1/}creator"
+    posts = []
+    for item in ET.fromstring(xml_text).iter("item"):
+        title, link = (item.findtext("title") or "").strip(), (item.findtext("link") or "").strip()
+        if title and link.startswith("http"):
+            posts.append({"title": title, "link": link, "source": (item.findtext(creator) or "").strip()})
+        if len(posts) == count:
+            break
+    return posts
+
+
+def news():
+    """Baked in so the card has headlines at once; the page fetches the feed again on each visit for newer ones."""
+    try:
+        return parse_news(fetch(NEWS_FEED))
+    except Exception as error:
+        note_error("news", error)
+        return []
+
+
 # --- Putting it together --------------------------------------------------------------------------------
 
 def daily_item(day):
@@ -478,7 +539,8 @@ def build():
             note_error(f"{day} art", error)
     OUT.mkdir(exist_ok=True)
     localize_images(list(art.values()) + list(days.values()))
-    write_page({"quotes": quotes(), "days": days, "art": art,
+    dates = [(today + timedelta(days=offset)).isoformat() for offset in range(-1, DAYS_AHEAD)]
+    write_page({"quotes": quotes_by_day(dates, quotes()), "days": days, "art": art, "news": news(),
                 "built": datetime.now(TZ).isoformat(timespec="minutes")})
 
 
@@ -505,8 +567,14 @@ def build_sample():
             "source": "the Art Institute of Chicago"}
     dates = [(today + timedelta(days=n)) for n in range(-1, 7)]
     days = {d.isoformat(): samples[d.toordinal() % len(samples)] for d in dates}
-    write_page({"quotes": FALLBACK_QUOTES, "days": days, "art": {d.isoformat(): work for d in dates},
-                "built": "sample"})
+    sample_news = [{"title": "A sample headline from the news page", "link": "https://news.grahamhagenah.com",
+                    "source": "NYTimes"},
+                   {"title": "Another post, long enough that its title runs onto a second line in the card",
+                    "link": "https://news.grahamhagenah.com", "source": "The Verge"},
+                   {"title": "A third", "link": "https://news.grahamhagenah.com", "source": "LessWrong"}]
+    sample_quotes = {d.isoformat(): FALLBACK_QUOTES[d.toordinal() % len(FALLBACK_QUOTES)] for d in dates}
+    write_page({"quotes": sample_quotes, "days": days, "art": {d.isoformat(): work for d in dates},
+                "news": sample_news, "built": "sample"})
 
 
 if __name__ == "__main__":

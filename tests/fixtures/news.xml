@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <channel>
+    <title>Newsfeed</title>
+    <link>https://news.grahamhagenah.com/</link>
+    <atom:link href="https://news.grahamhagenah.com/feed.xml" rel="self" type="application/rss+xml"/>
+    <description>The latest posts, podcast episodes and videos from a few sites, newest first.</description>
+    <lastBuildDate>Sun, 29 Nov 2026 03:45:24 +0000</lastBuildDate>
+    <item>
+      <title>[Vitalik Buterin x-post] Contra Scott on SURA</title>
+      <link>https://www.lesswrong.com/posts/GYgcwJfD3yMY8PZQf/vitalik-buterin-x-post-contra-scott-on-sura</link>
+      <guid isPermaLink="true">https://www.lesswrong.com/posts/GYgcwJfD3yMY8PZQf/vitalik-buterin-x-post-contra-scott-on-sura</guid>
+      <dc:creator>LessWrong</dc:creator>
+      <pubDate>Sun, 29 Nov 2026 02:04:22 +0000</pubDate>
+      <description>…</description>
+    </item>
+    <item>
+      <title>Powerful Storm Is Poised to Inundate Southern California Next Week</title>
+      <link>https://www.nytimes.com/2026/11/28/weather/rain-storm-southern-california.html</link>
+      <guid isPermaLink="true">https://www.nytimes.com/2026/11/28/weather/rain-storm-southern-california.html</guid>
+      <dc:creator>NYTimes</dc:creator>
+      <pubDate>Sun, 29 Nov 2026 01:37:53 +0000</pubDate>
+      <description>…</description>
+    </item>
+    <item>
+      <title>Almost every great Black Friday deal is still available</title>
+      <link>https://www.theverge.com/gadgets/1045110/best-black-friday-still-happening-2026-deals-tech-gadgets-gift-ideas</link>
+      <guid isPermaLink="true">https://www.theverge.com/gadgets/1045110/best-black-friday-still-happening-2026-deals-tech-gadgets-gift-ideas</guid>
+      <dc:creator>The Verge</dc:creator>
+      <pubDate>Sun, 29 Nov 2026 00:29:18 +0000</pubDate>
+      <description>…</description>
+    </item>
+    <item>
+      <title>Magnitude 5 earthquake hits LA area and triggers more than 40 aftershocks</title>
+      <link>https://www.theguardian.com/us-news/2026/nov/28/los-angeles-earthquake</link>
+      <guid isPermaLink="true">https://www.theguardian.com/us-news/2026/nov/28/los-angeles-earthquake</guid>
+      <dc:creator>The Guardian</dc:creator>
+      <pubDate>Sun, 29 Nov 2026 00:12:00 +0000</pubDate>
+      <description>…</description>
+    </item>
+  </channel>
+</rss>

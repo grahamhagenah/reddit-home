@@ -1,6 +1,7 @@
 """The readers for each source, against saved samples, so a change that breaks one isn't published."""
 
 import json
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -16,6 +17,21 @@ def fixture(name):
 class Quotes(unittest.TestCase):
     def test_drops_rate_limit_notice(self):
         self.assertEqual(build.parse_quotes(json.loads(fixture("zenquotes.json"))), [["Less, but better.", "Dieter Rams"]])
+
+    def test_one_quote_a_day_kept_between_builds(self):
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder) / "quotes.json"
+            first = build.quotes_by_day(["2026-11-28", "2026-11-29"], [["A", "a"], ["B", "b"], ["C", "c"]], log)
+            self.assertEqual(first, {"2026-11-28": ["A", "a"], "2026-11-29": ["B", "b"]})
+            # A later build the same day, with a different batch: the days already chosen keep their quotes,
+            # and the new day gets one not used yet.
+            later = build.quotes_by_day(["2026-11-28", "2026-11-29", "2026-11-30"], [["A", "a"], ["D", "d"]], log)
+            self.assertEqual(later, {"2026-11-28": ["A", "a"], "2026-11-29": ["B", "b"], "2026-11-30": ["D", "d"]})
+
+    def test_reuses_rather_than_leaving_a_day_bare(self):
+        with tempfile.TemporaryDirectory() as folder:
+            days = build.quotes_by_day(["2026-11-28", "2026-11-29"], [["A", "a"]], Path(folder) / "quotes.json")
+            self.assertEqual(set(map(tuple, days.values())), {("A", "a")})
 
 
 class Passage(unittest.TestCase):
@@ -95,6 +111,19 @@ class FeaturedArticle(unittest.TestCase):
 
     def test_empty_page(self):
         self.assertIsNone(build.parse_featured(""))
+
+
+class News(unittest.TestCase):
+    def test_first_three_posts_with_their_site(self):
+        posts = build.parse_news(fixture("news.xml"))
+        self.assertEqual(len(posts), 3)
+        self.assertEqual(posts[0]["title"], "[Vitalik Buterin x-post] Contra Scott on SURA")
+        self.assertTrue(posts[0]["link"].startswith("https://www.lesswrong.com/"))
+        self.assertEqual(posts[0]["source"], "LessWrong")
+
+    def test_skips_items_without_a_link(self):
+        xml = "<rss><channel><item><title>No link</title></item><item><title>Yes</title><link>https://a.b/c</link></item></channel></rss>"
+        self.assertEqual(build.parse_news(xml), [{"title": "Yes", "link": "https://a.b/c", "source": ""}])
 
 
 class Images(unittest.TestCase):

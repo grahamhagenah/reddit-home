@@ -38,212 +38,318 @@
 
   a { color: inherit; }
 
-  /* --- Top bar: the date --- */
-  .top {
+  [hidden] { display: none !important; }
+
+  /* --- The first screen: the painting fills it, everything else is a quiet column on the right --- */
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(300px, 28vw, 420px);
+    min-height: 100vh;
+    min-height: 100svh;
+  }
+
+  /* The wall it hangs on, lit from above as in a gallery */
+  .art {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(14px, 2.2vh, 24px);
+    padding: clamp(24px, 4vh, 48px) clamp(20px, 4vw, 64px);
+    background: radial-gradient(ellipse 70% 60% at 50% 38%, #1c1d20, var(--bg) 78%);
+  }
+
+  /* The painting in its frame, as a button that opens it full screen */
+  .art .frame {
+    display: block;
+    max-width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: zoom-in;
+  }
+
+  .art .frame { transition: opacity .4s; }
+  .art .frame.loading { opacity: 0; }
+
+  .art .frame:focus-visible { outline: 1px solid var(--dim); outline-offset: 6px; }
+
+  .art .frame img {
+    display: block;
+    max-width: 100%;
+    /* The screen's height, less the frame around the picture and the placard under it */
+    max-height: calc(100svh - var(--fw, 30px) * 4.6 - 150px);
+    width: auto;
+    height: auto;
+  }
+
+  /* Full screen: the painting alone on black, to look at closely. Scroll or pinch to zoom, drag to move around,
+     double-click to zoom in and out; a timer counts how long you've looked. Escape or × closes it. */
+  .viewer {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    overflow: hidden;
+    background: #000;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    cursor: grab;
+    animation: fade-in .25s ease-out;
+  }
+
+  .viewer.dragging { cursor: grabbing; }
+
+  .viewer img {
+    position: absolute;
+    left: 0;
+    top: 0;
+    max-width: none;
+    transform-origin: 0 0;
+    will-change: transform;
+    -webkit-user-drag: none;
+  }
+
+  .viewer.easing img { transition: transform .3s cubic-bezier(.2, .7, .2, 1); }
+
+  .viewer-bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 16px;
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: max(18px, env(safe-area-inset-top)) max(20px, 4vw) 0;
+    padding: 14px max(18px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+    font-size: .75rem;
+    color: #ffffff73;
+    pointer-events: none;
+    transition: opacity .6s;
   }
 
-  .today { font-size: .9rem; color: var(--faint); }
-  .today strong { color: var(--text); font-weight: 600; }
+  .viewer-bar > * { pointer-events: auto; }
+  .viewer.idle .viewer-bar, .viewer.idle .viewer-close { opacity: 0; }
+  .viewer.idle { cursor: none; }
 
-  .search { position: relative; }
+  .viewer-time { font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+  .viewer-time b { font-weight: 500; color: #ffffffb3; }
 
-  .search input {
-    width: 100%;
-    height: 36px;
-    padding: 0 12px 0 30px;
+  .viewer-zoom { display: flex; gap: 2px; }
+  .viewer button {
+    min-width: 34px;
+    height: 34px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 17px;
+    background: #ffffff14;
+    color: #ffffffb3;
     font: inherit;
-    font-size: 16px; /* 16px+ keeps iPhone from zooming in */
-    color: var(--text);
-    background: #ffffff05;
-    border: 1px solid transparent;
-    border-radius: 8px;
-    transition: background-color .15s, border-color .15s;
+    font-size: 1rem;
+    line-height: 1;
+    cursor: pointer;
   }
 
-  .search::before {
-    content: "";
+  .viewer button:hover { background: #ffffff26; color: #fff; }
+  .viewer .viewer-fit { font-size: .72rem; }
+
+  .viewer-close {
     position: absolute;
-    left: 10px;
-    top: 50%;
-    width: 9px;
-    height: 9px;
-    border: 1.5px solid var(--dim);
-    border-radius: 50%;
-    transform: translateY(-60%);
-    pointer-events: none;
+    top: max(14px, env(safe-area-inset-top));
+    right: max(14px, env(safe-area-inset-right));
+    font-size: 1.2rem !important;
+    transition: opacity .6s;
   }
 
-  .search::after {
-    content: "";
-    position: absolute;
-    left: 19px;
-    top: 50%;
-    width: 1.5px;
-    height: 5px;
-    background: var(--dim);
-    transform: translateY(1px) rotate(-45deg);
-    pointer-events: none;
+  .looked { margin: 4px 0 0; font-size: .72rem; color: var(--dim); }
+
+  @keyframes fade-in { from { opacity: 0; } }
+
+  /* A picture frame drawn in CSS, a different one each visit (the script picks the classes). Each layer is a
+     border over a textured background: the border's four colors are light and shade laid on the material, so
+     the corners come out mitered, lit from the top left. Outer moulding, then a cove sloping in the other way,
+     then a thin lip, then sometimes a liner (linen or velvet) next to the picture. */
+  .moulding {
+    --fw: clamp(12px, 2vw, 30px);
+    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .55' numOctaves='4' seed='7'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='2.4' intercept='-.7'/%3E%3CfeFuncG type='linear' slope='2.4' intercept='-.7'/%3E%3CfeFuncB type='linear' slope='2.4' intercept='-.7'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    box-sizing: border-box;
+    border: calc(var(--fw) * .55) solid;
+    border-color: #ffffff59 #00000059 #00000085 #ffffff33;
+    background: var(--texture), var(--base);
+    background-origin: border-box;
+    background-blend-mode: var(--blend, overlay, normal);
+    box-shadow: 0 2px 3px #000000b0, 0 18px 46px #000000c0, 0 40px 80px #00000060;
   }
 
-  .search input::placeholder { color: #ffffff38; }
-  .search input:hover { background: #ffffff06; }
-  .search input:focus, .search.asked input {
-    outline: none;
-    background: #ffffff0a;
-    border-color: #ffffff24;
+  .moulding .cove {
+    display: block;
+    border: calc(var(--fw) * .45) solid;
+    border-color: #00000070 #ffffff26 #ffffff40 #00000052;
+    background: var(--texture), var(--base);
+    background-origin: border-box;
+    background-blend-mode: var(--blend, overlay, normal);
+    box-shadow: 0 0 0 1px #00000059;
   }
 
-  .asked-hint { margin: 8px 0 0; font-size: .8rem; color: var(--faint); }
-
-  .usage { margin-top: 20px; }
-  .usage[hidden] { display: none; }
-
-  /* Sent here from a typed subreddit address: the Reddit card comes first */
-  .asked .reddit { order: -1; }
-
-  /* --- Dashboard: reading on the left, the rest stacked on the right --- */
-  .dash {
-    display: grid;
-    grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
-    gap: 20px;
-    align-items: start;
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: 28px max(20px, 4vw) 48px;
+  .moulding .lip {
+    display: block;
+    border: max(2px, calc(var(--fw) * .1)) solid;
+    border-color: var(--lip-light) var(--lip-dark) var(--lip-dark) var(--lip-light);
   }
 
-  .side { display: grid; gap: 20px; }
+  .moulding .liner { display: block; box-shadow: inset 3px 4px 8px #0000008c; }
+  .moulding .liner img { box-shadow: 0 0 0 1px #00000040; }
+  .liner-linen .liner {
+    padding: calc(var(--fw) * .9);
+    background: var(--noise), linear-gradient(#ece5d3, #ddd4bf);
+    background-blend-mode: soft-light, normal;
+  }
+  .liner-velvet .liner {
+    padding: calc(var(--fw) * .7);
+    background: var(--noise), linear-gradient(#2a2420, #1c1815);
+    background-blend-mode: overlay, normal;
+  }
+  .liner-none .liner { padding: 0; box-shadow: none; }
 
-  .card {
-    background: var(--card);
-    border: 1px solid var(--card-line);
-    border-radius: 14px;
-    padding: 24px;
+  /* The materials */
+  .frame-gilt {
+    --base: linear-gradient(135deg, #8a6420, #d9b25a 30%, #a8812f 52%, #e8c879 70%, #8f6a24);
+    --texture: radial-gradient(circle, #fff3c066 0 28%, #0000 34%) 0 0 / 7px 7px, var(--noise);
+    --blend: soft-light, overlay, normal;
+    --lip-light: #f4dc96; --lip-dark: #7d5a1c;
+  }
+  .frame-silver {
+    --base: linear-gradient(135deg, #6d6f72, #d3d5d8 32%, #8e9195 55%, #e4e5e7 72%, #707276);
+    --texture: var(--noise);
+    --lip-light: #f2f3f4; --lip-dark: #5d5f62;
+  }
+  .frame-walnut {
+    --base: linear-gradient(135deg, #3b2416, #5a3922 45%, #3a2315);
+    --texture: var(--grain);
+    --lip-light: #c9a35a; --lip-dark: #6e5222;
+  }
+  .frame-oak {
+    --base: linear-gradient(135deg, #8a643d, #b48a5a 45%, #8c6640);
+    --texture: var(--grain);
+    --lip-light: #d8bf94; --lip-dark: #6d5233;
+  }
+  .frame-ebony {
+    --base: linear-gradient(135deg, #0d0d0e, #2a2a2c 40%, #121213 60%, #2c2c2e 80%, #0e0e0f);
+    --texture: var(--noise);
+    --lip-light: #d8b765; --lip-dark: #6b5422;
   }
 
-  .card[hidden] { display: none; }
+  /* The placard: small and to the point, as on a gallery wall */
+  .art .caption { text-align: center; font-size: .82rem; line-height: 1.45; color: var(--faint); }
+  .art h2 { display: inline; margin: 0; font-family: var(--serif); font-size: 1rem; font-weight: 500; font-style: italic; color: var(--soft); }
+  .art h2 a { text-decoration: none; }
+  .art .caption a:hover { text-decoration: underline; }
+  .art .byline { margin: 2px 0 0; }
+  .art .byline a { color: var(--dim); text-decoration: none; }
+
+  .side {
+    display: flex;
+    flex-direction: column;
+    gap: 26px;
+    padding: max(32px, env(safe-area-inset-top)) clamp(24px, 3vw, 48px) 32px clamp(8px, 1.5vw, 24px);
+  }
+
+  .dateline { font-size: .8rem; color: var(--dim); }
+  .dateline strong { color: var(--faint); font-weight: 500; }
 
   .label {
-    margin: 0 0 14px;
-    font-size: .72rem;
-    letter-spacing: .1em;
+    margin: 0 0 10px;
+    font-size: .66rem;
+    letter-spacing: .12em;
     text-transform: uppercase;
-    color: var(--faint);
+    color: var(--dim);
   }
 
   /* Quote */
   .quote {
     margin: 0;
     font-family: var(--serif);
-    font-size: clamp(1.35rem, 2.4vw, 1.65rem);
-    line-height: 1.35;
+    font-size: 1.08rem;
+    line-height: 1.45;
+    color: var(--soft);
     text-wrap: pretty;
   }
 
-  .quote-author { margin-top: 14px; font-size: .95rem; color: var(--faint); }
-  .quote-author a { color: var(--accent); text-decoration: none; }
-  .quote-author a:hover { text-decoration: underline; }
+  .quote-author { margin-top: 8px; font-size: .78rem; color: var(--dim); }
+  .quote-author a { text-decoration: none; }
+  .quote-author a:hover { color: var(--faint); }
 
-  /* News: the way out, the one bright thing on the page */
-  .news {
-    display: block;
-    background: var(--accent);
-    border-color: var(--accent);
-    color: #fff;
-    text-decoration: none;
-    box-shadow: 0 10px 30px #ff450030;
-    transition: transform .15s, background-color .15s;
+  /* News: a few headlines and the way to the rest */
+  .news .label a { text-decoration: none; }
+  .news .label a:hover { color: var(--faint); }
+  .headlines { list-style: none; margin: 0; padding: 0; }
+  .headlines li + li { margin-top: 12px; }
+  .headlines a { display: block; text-decoration: none; line-height: 1.35; }
+  .headlines .headline { display: block; font-size: .88rem; color: var(--soft); text-wrap: pretty; }
+  .headlines a:hover .headline { color: #fff; text-decoration: underline; text-decoration-color: var(--dim); text-underline-offset: 3px; }
+  .headlines .source { display: block; margin-top: 2px; font-size: .72rem; color: var(--dim); }
+  .news-all { display: inline-block; margin-top: 14px; font-size: .78rem; color: var(--dim); text-decoration: none; }
+  .news-all:hover { color: var(--faint); }
+
+  /* Reddit: the quiet way back in, at the bottom of the column, and time spent there this month */
+  .reddit { margin-top: auto; }
+  .asked .reddit { order: -1; margin-top: 0; }
+  /* Search: a drawn magnifying glass inside a quiet, rounded field */
+  .search { position: relative; }
+
+  .search-icon {
+    position: absolute;
+    left: 11px;
+    top: 50%;
+    width: 13px;
+    height: 13px;
+    transform: translateY(-50%);
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    color: #ffffff38;
+    pointer-events: none;
+    transition: color .15s;
   }
 
-  .news:hover, .news:active { background: #ff5a1f; transform: translateY(-2px); }
-  .news .label { color: #ffffffb3; margin-bottom: 6px; }
-  .news strong { display: block; font-size: 1.35rem; line-height: 1.25; }
-  .news span.sub { display: block; margin-top: 6px; font-size: .85rem; color: #ffffffb3; }
-
-  /* Art of the day: the whole work, never cropped, on a dark mat */
-  .art { padding: 0; overflow: hidden; }
-
-  .art .frame {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: #08090a;
-    padding: clamp(16px, 3vw, 36px);
+  .search input {
+    width: 100%;
+    height: 34px;
+    padding: 0 12px 0 32px;
+    font: inherit;
+    font-size: 16px; /* 16px+ keeps iPhone from zooming in */
+    color: var(--text);
+    background: #ffffff05;
+    border: 1px solid transparent;
+    border-radius: 17px;
+    -webkit-appearance: none;
+    appearance: none;
+    transition: background-color .15s, border-color .15s;
   }
 
-  .art .frame img {
-    display: block;
-    max-width: 100%;
-    max-height: min(72vh, 760px);
-    width: auto;
-    height: auto;
-    box-shadow: 0 12px 40px #000000a0;
+  .search input::-webkit-search-cancel-button, .search input::-webkit-search-decoration { -webkit-appearance: none; }
+
+  @media (pointer: fine) { .search input { font-size: .82rem; } }
+
+  .search input::placeholder { color: #ffffff38; }
+  .search input:hover { background: #ffffff0a; }
+  .search input:focus, .search.asked input {
+    outline: none;
+    background: #ffffff0d;
+    border-color: #ffffff21;
   }
+  .search:focus-within .search-icon { color: #ffffff80; }
 
-  .art .caption {
-    display: flex;
-    justify-content: space-between;
-    align-items: end;
-    gap: 16px;
-    flex-wrap: wrap;
-    padding: 18px 24px 22px;
-  }
+  .asked-hint { margin: 8px 0 0; font-size: .8rem; color: var(--faint); }
 
-  .art .caption .label { margin-bottom: 6px; }
-  .art h2 { margin: 0; font-family: var(--serif); font-size: clamp(1.3rem, 2.2vw, 1.6rem); font-weight: 600; line-height: 1.2; }
-  .art h2 a { text-decoration: none; }
-  .art h2 a:hover { text-decoration: underline; }
-  .art .byline { margin: 4px 0 0; color: var(--faint); }
+  .asked-hint { margin: 8px 0 0; font-size: .75rem; color: var(--faint); }
+  .usage { max-width: 280px; margin-bottom: 18px; }  /* the squares stay small however wide the column */
 
-  .main { display: grid; gap: 20px; }
-
-  /* Today's reading */
-  .daily h2 {
-    margin: 0 0 4px;
-    font-family: var(--serif);
-    font-size: clamp(1.5rem, 2.6vw, 1.9rem);
-    font-weight: 600;
-    line-height: 1.2;
-  }
-
-  .daily h2 a { text-decoration: none; }
-  .daily h2 a:hover { text-decoration: underline; }
-  .daily .byline { margin: 0 0 22px; font-size: 1rem; color: var(--faint); }
-
-  .daily p:not(.label):not(.byline), .poem {
-    margin: 0 0 1em;
-    max-width: 68ch;
-    font-family: var(--serif);
-    font-size: 1.12rem;
-    line-height: 1.75;
-    color: var(--soft);
-  }
-
-  .poem div:empty { height: .9em; }
-
-  .daily img {
-    display: block;
-    width: calc(100% + 48px);
-    max-width: none;
-    max-height: 70vh;
-    margin: -24px -24px 22px;
-    object-fit: cover;
-    border-radius: 13px 13px 0 0;
-    background: #ffffff08;
-  }
-
-
-  .more { color: var(--accent); text-decoration: none; }
-  .more:hover { text-decoration: underline; }
-
-  /* Reddit card: the quiet way back in, and a calendar of time there this month (data from the Tampermonkey script) */
   .cal-head {
     display: flex;
     justify-content: space-between;
@@ -253,10 +359,10 @@
   }
 
   .cal-head .label { margin: 0; }
-  .cal-head span { font-size: .85rem; color: var(--faint); }
+  .cal-head span { font-size: .72rem; color: var(--dim); white-space: nowrap; }
 
-  .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
-  .cal-dow { padding-bottom: 2px; font-size: .62rem; text-align: center; color: #ffffff66; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+  .cal-dow { padding-bottom: 2px; font-size: .58rem; text-align: center; color: #ffffff40; }
 
   .cal-day {
     aspect-ratio: 1;
@@ -264,53 +370,83 @@
     align-items: center;
     justify-content: center;
     border-radius: 4px;
-    background: #ffffff0d;
-    font-size: .65rem;
-    color: #ffffff4d;
+    background: #ffffff08;
+    font-size: .6rem;
+    color: #ffffff38;
   }
 
   .cal-day.future { background: transparent; }
-  .cal-day.today { outline: 1px solid #ffffff80; outline-offset: -1px; }
-  .l0 { background: #ffffff0d; }
-  .l1 { background: #ff450040; color: #ffffffa0; }
-  .l2 { background: #ff450073; color: #ffffffc0; }
-  .l3 { background: #ff4500b3; color: #fff; }
-  .l4 { background: #ff4500; color: #fff; }
+  .cal-day.today { outline: 1px solid #ffffff4d; outline-offset: -1px; }
+  .l0 { background: #ffffff08; }
+  .l1 { background: #d9572b2e; color: #ffffff66; }
+  .l2 { background: #d9572b55; color: #ffffff80; }
+  .l3 { background: #d9572b85; color: #ffffffa6; }
+  .l4 { background: #d9572bb8; color: #ffffffcc; }
 
-  .cal-legend {
-    display: flex;
-    justify-content: flex-end;
-    align-items: center;
-    gap: 3px;
-    margin-top: 12px;
-    font-size: .62rem;
-    color: var(--faint);
+  /* The day's reading, under the quote: its first couple of lines, opened in place for the rest */
+  .daily h2 {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: .98rem;
+    font-weight: 500;
+    line-height: 1.3;
+    color: var(--soft);
   }
 
-  .cal-legend i { width: 10px; height: 10px; border-radius: 2px; }
+  .daily h2 a { text-decoration: none; }
+  .daily h2 a:hover { text-decoration: underline; text-decoration-color: var(--dim); }
+  .daily .byline { margin: 2px 0 8px; font-size: .72rem; color: var(--dim); }
+
+  .daily-body { font-family: var(--serif); font-size: .9rem; line-height: 1.55; color: var(--faint); }
+  .daily-body p { margin: 0 0 .8em; }
+  .poem div:empty { height: .7em; }
+  .poem div { padding-left: 1em; text-indent: -1em; }  /* a line too long for the column wraps indented */
+
+  /* Closed: two lines of a poem, or two lines of the first paragraph */
+  .daily:not(.open) .poem > :nth-child(n+3),
+  .daily:not(.open) .prose > p:nth-child(n+2),
+  .daily:not(.open) .more { display: none; }
+  .daily:not(.open) .prose > p:first-child {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    margin: 0;
+  }
+
+  .daily-toggle {
+    margin: 6px 0 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: .72rem;
+    color: var(--dim);
+    cursor: pointer;
+  }
+
+  .daily-toggle:hover, .more:hover { color: var(--faint); }
+  .more { display: inline-block; margin-top: 2px; font-size: .72rem; color: var(--dim); text-decoration: none; }
 
   footer {
-    max-width: 1200px;
+    max-width: 44rem;
     margin: 0 auto;
-    padding: 0 max(20px, 4vw) max(32px, env(safe-area-inset-bottom));
-    font-size: .72rem;
-    color: #ffffff4d;
+    padding: 0 20px max(32px, env(safe-area-inset-bottom));
+    font-size: .7rem;
+    color: #ffffff38;
   }
 
   footer a { text-decoration: none; }
   footer a:hover { text-decoration: underline; }
 
-  /* --- Phones and narrow windows: one column, quote first, then the reading --- */
+  /* --- Phones and narrow windows: the painting, then the column beneath it --- */
   @media (max-width: 820px) {
-    .dash { grid-template-columns: minmax(0, 1fr); gap: 14px; padding-top: 18px; }
-    .side, .main { display: contents; }
-    .quote-card { order: -3; }
-    .art { order: -2; }
-    .daily { order: -1; }
-    .art .caption { padding: 14px 20px 18px; }
-    .card { padding: 20px; }
-    .daily img { width: calc(100% + 40px); margin: -20px -20px 20px; }
-    .asked .reddit { order: -4; }
+    .hero { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+    .art { padding: 20px 16px 22px; }
+    .art .frame img { max-height: 70svh; }
+    .side { padding: 8px 20px 0; gap: 30px; }
+    .reddit { margin-top: 0; }
+    footer { padding-top: 40px; }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -320,36 +456,32 @@
 </head>
 <body>
 
-<header class="top">
-  <div class="today" id="today"></div>
-</header>
+<main class="hero">
+  <section class="art" id="art" hidden></section>
 
-<main class="dash">
-  <div class="main">
-    <section class="card art" id="art" hidden></section>
-    <section class="card daily" id="daily" hidden></section>
-  </div>
+  <aside class="side">
+    <div class="dateline" id="today"></div>
 
-  <div class="side">
-    <section class="card quote-card">
+    <section class="quote-card">
       <blockquote class="quote" id="quote"></blockquote>
       <div class="quote-author" id="quote-author"></div>
     </section>
 
-    <a class="card news" href="https://news.grahamhagenah.com">
-      <p class="label">Instead</p>
-      <strong>Read the news →</strong>
-      <span class="sub">news.grahamhagenah.com</span>
-    </a>
+    <section class="news">
+      <p class="label"><a href="https://news.grahamhagenah.com">News</a></p>
+      <ol class="headlines" id="headlines" hidden></ol>
+      <a class="news-all" href="https://news.grahamhagenah.com">All the news →</a>
+    </section>
 
-    <section class="card reddit" id="reddit">
+    <section class="reddit" id="reddit">
+      <div class="usage" id="usage" hidden></div>
       <form class="search" action="https://www.reddit.com/search/" method="get" autocomplete="off">
-        <input type="text" name="q" placeholder="Reddit: search or r/…" aria-label="Search Reddit or go to a subreddit"
+        <svg class="search-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.75" cy="6.75" r="4.75"/><path d="M10.4 10.4 14.25 14.25"/></svg>
+        <input type="search" name="q" placeholder="Search Reddit" aria-label="Search Reddit or go to a subreddit"
                autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
       </form>
-      <div class="usage" id="usage" hidden></div>
     </section>
-  </div>
+  </aside>
 </main>
 
 <footer id="credits"></footer>
@@ -407,12 +539,44 @@
     history.replaceState(null, "", location.pathname);
   }
 
-  // --- A different quote each visit ---
-  const quotes = (DATA && DATA.quotes) || [["Less, but better.", "Dieter Rams"]];
-  const [quoteText, quoteAuthor] = quotes[Math.floor(Math.random() * quotes.length)];
+  // --- One quote a day: the build's pick for today, else the latest before it ---
+  function todaysQuote() {
+    const quotes = (DATA && DATA.quotes) || {};
+    const today = dayKey(new Date());
+    const earlier = Object.keys(quotes).filter((k) => k <= today).sort();
+    return quotes[today] || (earlier.length && quotes[earlier[earlier.length - 1]]) || ["Less, but better.", "Dieter Rams"];
+  }
+
+  const [quoteText, quoteAuthor] = todaysQuote();
   document.getElementById("quote").textContent = `“${quoteText}”`;
   document.getElementById("quote-author").append(
     "— ", link(quoteAuthor, `https://en.wikipedia.org/wiki/Special:Search?search=${encodeURIComponent(quoteAuthor)}`));
+
+  // --- The news page's latest three: the ones baked in at build time at once, then the feed's newest if it
+  //     answers. On any failure the baked-in ones stay. ---
+  function renderHeadlines(posts) {
+    const list = document.getElementById("headlines");
+    if (!posts || !posts.length) return;
+    list.replaceChildren(...posts.map((post) => el("li", {}, el("a", { href: post.link },
+      el("span", { className: "headline" }, post.title),
+      post.source && el("span", { className: "source" }, post.source)))));
+    list.hidden = false;
+  }
+
+  renderHeadlines(DATA && DATA.news);
+
+  fetch("https://news.grahamhagenah.com/feed.xml")
+    .then((response) => response.ok ? response.text() : Promise.reject(response.status))
+    .then((text) => {
+      const feed = new DOMParser().parseFromString(text, "application/xml");
+      const posts = [...feed.querySelectorAll("item")].map((item) => ({
+        title: (item.querySelector("title")?.textContent || "").trim(),
+        link: (item.querySelector("link")?.textContent || "").trim(),
+        source: (item.getElementsByTagNameNS("http://purl.org/dc/elements/1.1/", "creator")[0]?.textContent || "").trim(),
+      })).filter((post) => post.title && /^https?:/.test(post.link)).slice(0, 3);
+      renderHeadlines(posts);
+    })
+    .catch(() => {});
 
   // --- Today's reading: whichever day the build made for today, else the latest before it ---
   const LABELS = { passage: "Passage of the day", painting: "Painting of the day", poem: "Poem of the day",
@@ -429,30 +593,36 @@
   function renderDaily(item) {
     const box = document.getElementById("daily");
     if (!item) return;
-    const label = el("p", { className: "label" }, LABELS[item.kind] || "Today");
+    const title = item.kind === "poem" ? item.title : link(item.title, item.link);
+    box.append(el("p", { className: "label" }, LABELS[item.kind] || "Today"), el("h2", {}, title));
+    if (item.author) box.append(el("p", { className: "byline" }, item.author));
 
-    if (item.kind === "passage") {
-      box.append(label, el("h2", {}, item.title), el("p", { className: "byline" }, item.author));
-      item.paragraphs.forEach((text) => box.append(el("p", {}, text)));
-      box.append(link("Keep reading →", item.link, "more"));
-    } else if (item.kind === "painting") {
-      box.append(link(el("img", { src: item.image, alt: item.title, loading: "lazy" }), item.link), label);
-      box.append(el("h2", {}, link(item.title, item.link)),
-                 el("p", { className: "byline" }, [item.author, item.date].filter(Boolean).join(", ")));
-      box.append(link("See it at the museum →", item.link, "more"));
-    } else if (item.kind === "poem") {
-      box.append(label, el("h2", {}, item.title), el("p", { className: "byline" }, item.author));
-      box.append(el("div", { className: "poem" }, ...item.lines.map((line) => el("div", {}, line))));
-    } else if (item.kind === "wikipedia") {
-      if (item.image) box.append(link(el("img", { src: item.image, alt: "", loading: "lazy" }), item.link));
-      box.append(label, el("h2", {}, link(item.title, item.link)), el("p", {}, item.extract));
-      box.append(link("Read the article →", item.link, "more"));
+    let body, more = 0;
+    if (item.kind === "poem") {
+      body = el("div", { className: "daily-body poem" }, ...item.lines.map((line) => el("div", {}, line)));
+      more = item.lines.length > 2;
+    } else {
+      const paragraphs = item.kind === "passage" ? item.paragraphs : [item.extract || ""];
+      body = el("div", { className: "daily-body prose" }, ...paragraphs.map((text) => el("p", {}, text)));
+      more = true;
+      body.append(link(item.kind === "passage" ? "Keep reading →" : "Read the article →", item.link, "more"));
+    }
+    box.append(body);
+
+    if (more) {
+      const toggle = el("button", { type: "button", className: "daily-toggle", ariaExpanded: "false" }, "More");
+      toggle.addEventListener("click", () => {
+        const open = box.classList.toggle("open");
+        toggle.textContent = open ? "Less" : "More";
+        toggle.ariaExpanded = String(open);
+      });
+      box.append(toggle);
     }
     box.hidden = false;
   }
 
-  const item = todaysItem();
-  renderDaily(item);
+  // The day's reading is set aside for now: the build still makes it, but the page doesn't show it. To bring it
+  // back, put <section class="daily" id="daily" hidden></section> under the quote and call renderDaily(todaysItem()).
 
   // --- Art of the day: its own card, every day ---
   function todaysArt() {
@@ -463,25 +633,274 @@
     return earlier.length ? art[earlier[earlier.length - 1]] : null;
   }
 
+  // --- How long you've looked at each painting, kept in this browser ---
+  const LOOKED_KEY = "looked";
+
+  function lookedTimes() {
+    try { return JSON.parse(localStorage.getItem(LOOKED_KEY) || "{}"); } catch { return {}; }
+  }
+
+  function addLooked(key, ms) {
+    try {
+      const times = lookedTimes();
+      times[key] = (times[key] || 0) + ms;
+      localStorage.setItem(LOOKED_KEY, JSON.stringify(times));
+    } catch {}
+  }
+
+  function clock(ms) {
+    const seconds = Math.floor(ms / 1000);
+    const m = Math.floor(seconds / 60), s = seconds % 60;
+    return m >= 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}:${String(s).padStart(2, "0")}`
+                   : `${m}:${String(s).padStart(2, "0")}`;
+  }
+
+  function lookedPhrase(ms) {
+    const seconds = Math.round(ms / 1000);
+    if (seconds < 60) return `${seconds} second${seconds === 1 ? "" : "s"}`;
+    const minutes = Math.round(seconds / 60);
+    return minutes < 60 ? `${minutes} minute${minutes === 1 ? "" : "s"}`
+                        : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+  }
+
+  // --- Full screen: the painting alone, to zoom and wander around. It opens with the copy already on the page,
+  //     then swaps in the larger copy when it has loaded. A timer counts while you look (not while the tab is
+  //     hidden), and the time is added to the painting's total when you close it. ---
+  function openViewer(work, onClose) {
+    const shown = el("img", { src: work.image, alt: `${work.title}, ${work.author}`, draggable: false });
+    const time = el("b", {}, "0:00");
+    const closeButton = el("button", { type: "button", className: "viewer-close", ariaLabel: "Close" }, "×");
+    const zoomOut = el("button", { type: "button", ariaLabel: "Zoom out" }, "−");
+    const fit = el("button", { type: "button", className: "viewer-fit", ariaLabel: "Fit to screen" }, "Fit");
+    const zoomIn = el("button", { type: "button", ariaLabel: "Zoom in" }, "+");
+    const note = el("span", {}, work.large ? " · loading the full size…" : "");
+    const viewer = el("div", { className: "viewer", role: "dialog", ariaLabel: work.title }, shown, closeButton,
+      el("div", { className: "viewer-bar" },
+        el("div", { className: "viewer-time" }, "Looking for ", time, note),
+        el("div", { className: "viewer-zoom" }, zoomOut, fit, zoomIn)));
+    document.body.append(viewer);
+    document.body.style.overflow = "hidden";
+
+    // The picture's natural size, the size that fits the screen, and the zoom and offset on top of that.
+    let natural = { w: 1, h: 1 }, fitted = { w: 1, h: 1, scale: 1 }, scale = 1, x = 0, y = 0;
+    const MAX_ZOOM = () => Math.max(4, (natural.w / fitted.w) * 2);
+
+    function measure() {
+      const W = viewer.clientWidth, H = viewer.clientHeight;
+      const s0 = Math.min(W / natural.w, H / natural.h);
+      fitted = { w: natural.w * s0, h: natural.h * s0 };
+      shown.style.width = `${fitted.w}px`;
+      shown.style.height = `${fitted.h}px`;
+    }
+
+    // Keep the picture on screen: centered when smaller than the screen, its edges no further in than the
+    // screen's when bigger.
+    function clamp() {
+      const W = viewer.clientWidth, H = viewer.clientHeight;
+      const w = fitted.w * scale, h = fitted.h * scale;
+      x = w <= W ? (W - w) / 2 : Math.min(0, Math.max(W - w, x));
+      y = h <= H ? (H - h) / 2 : Math.min(0, Math.max(H - h, y));
+    }
+
+    function draw(ease) {
+      clamp();
+      viewer.classList.toggle("easing", !!ease);
+      shown.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
+    }
+
+    // Zoom to `next`, keeping the point under (px, py) on the screen where it is.
+    function zoomTo(next, px, py, ease) {
+      next = Math.min(MAX_ZOOM(), Math.max(1, next));
+      x = px - (px - x) * (next / scale);
+      y = py - (py - y) * (next / scale);
+      scale = next;
+      draw(ease);
+    }
+
+    const center = () => [viewer.clientWidth / 2, viewer.clientHeight / 2];
+
+    function reset(ease) { scale = 1; draw(ease); }
+
+    function setup() {
+      natural = { w: shown.naturalWidth || 1, h: shown.naturalHeight || 1 };
+      measure();
+      reset(false);
+    }
+
+    if (shown.complete) setup(); else shown.addEventListener("load", setup, { once: true });
+
+    if (work.large) {
+      const big = new Image();
+      big.onload = () => {
+        if (!viewer.isConnected) return;
+        // The same size on screen, only sharper: the fitted size doesn't change, so neither do zoom and offset.
+        shown.src = big.src;
+        natural = { w: big.naturalWidth, h: big.naturalHeight };
+        note.remove();
+      };
+      big.onerror = () => note.remove();
+      big.src = work.large;
+    }
+
+    const onResize = () => { const old = fitted.w; measure(); x *= fitted.w / old; y *= fitted.w / old; draw(false); };
+    window.addEventListener("resize", onResize);
+
+    // Scroll, or pinch on a trackpad (which arrives as a scroll with Ctrl held): zoom at the pointer.
+    viewer.addEventListener("wheel", (event) => {
+      event.preventDefault();
+      const r = viewer.getBoundingClientRect();
+      const speed = event.ctrlKey ? 0.01 : 0.0025;
+      const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY;
+      zoomTo(scale * Math.exp(-delta * speed), event.clientX - r.left, event.clientY - r.top, false);
+    }, { passive: false });
+
+    // Drag with one finger or the mouse; pinch with two fingers.
+    const pointers = new Map();
+    let last = null, pinch = null;
+
+    viewer.addEventListener("pointerdown", (event) => {
+      if (event.target.closest("button")) return;
+      viewer.setPointerCapture(event.pointerId);
+      pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      viewer.classList.add("dragging");
+      if (pointers.size === 2) {
+        const [a, b] = [...pointers.values()];
+        pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), scale };
+      }
+      last = { x: event.clientX, y: event.clientY };
+    });
+
+    viewer.addEventListener("pointermove", (event) => {
+      if (!pointers.has(event.pointerId)) return;
+      pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (pointers.size === 2 && pinch) {
+        const [a, b] = [...pointers.values()];
+        const r = viewer.getBoundingClientRect();
+        zoomTo(pinch.scale * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d,
+               (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top, false);
+      } else if (pointers.size === 1 && last) {
+        x += event.clientX - last.x;
+        y += event.clientY - last.y;
+        draw(false);
+      }
+      last = { x: event.clientX, y: event.clientY };
+    });
+
+    const release = (event) => {
+      pointers.delete(event.pointerId);
+      if (pointers.size < 2) pinch = null;
+      const rest = [...pointers.values()][0];
+      last = rest ? { ...rest } : null;
+      if (!pointers.size) viewer.classList.remove("dragging");
+    };
+    viewer.addEventListener("pointerup", release);
+    viewer.addEventListener("pointercancel", release);
+
+    // Double-click or double-tap: in close at that spot, or back out to the whole picture.
+    viewer.addEventListener("dblclick", (event) => {
+      if (event.target.closest("button")) return;
+      const r = viewer.getBoundingClientRect();
+      if (scale > 1.05) reset(true); else zoomTo(2.5, event.clientX - r.left, event.clientY - r.top, true);
+    });
+
+    zoomIn.addEventListener("click", () => zoomTo(scale * 1.6, ...center(), true));
+    zoomOut.addEventListener("click", () => zoomTo(scale / 1.6, ...center(), true));
+    fit.addEventListener("click", () => reset(true));
+
+    // The controls fade after a few still seconds, so it's only the painting.
+    let idleTimer;
+    const wake = () => {
+      viewer.classList.remove("idle");
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => viewer.classList.add("idle"), 2500);
+    };
+    viewer.addEventListener("pointermove", wake);
+    viewer.addEventListener("pointerdown", wake);
+    wake();
+
+    // The timer: time with the page visible only.
+    let looked = 0, since = document.hidden ? null : performance.now();
+    const elapsed = () => looked + (since === null ? 0 : performance.now() - since);
+    const onVisibility = () => {
+      if (document.hidden && since !== null) { looked += performance.now() - since; since = null; }
+      else if (!document.hidden && since === null) since = performance.now();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    const ticker = setInterval(() => { time.textContent = clock(elapsed()); }, 250);
+
+    const onKey = (event) => {
+      if (event.key === "Escape") close();
+      else if (event.key === "+" || event.key === "=") zoomTo(scale * 1.6, ...center(), true);
+      else if (event.key === "-") zoomTo(scale / 1.6, ...center(), true);
+      else if (event.key === "0") reset(true);
+      else return;
+      wake();
+    };
+    document.addEventListener("keydown", onKey);
+
+    function close() {
+      if (!viewer.isConnected) return;
+      clearInterval(ticker);
+      clearTimeout(idleTimer);
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("resize", onResize);
+      document.body.style.overflow = "";
+      viewer.remove();
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      const ms = elapsed();
+      if (ms >= 1000) addLooked(work.link, ms);
+      if (onClose) onClose();
+    }
+
+    closeButton.addEventListener("click", close);
+    // Where the browser allows it, the whole screen, not only the window; leaving it closes the viewer too.
+    viewer.requestFullscreen?.().catch(() => {});
+    viewer.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) close(); });
+  }
+
+  // Under the painting, once you've looked at it in full screen: for how long, all told.
+  function showLooked() {
+    const line = document.getElementById("looked");
+    const ms = work && lookedTimes()[work.link];
+    if (!line || !ms) return;
+    line.textContent = `You’ve looked at it for ${lookedPhrase(ms)}`;
+    line.hidden = false;
+  }
+
   const work = todaysArt();
   if (work) {
     const box = document.getElementById("art");
-    const kind = /photo/i.test(work.type || "") ? "Photograph of the day" : "Painting of the day";
-    if (work.image) box.append(el("div", { className: "frame" },
-      link(el("img", { src: work.image, alt: `${work.title}, ${work.author}` }), work.link)));
+    if (work.image) {
+      // A different frame each visit: a material, what's between it and the picture, and how wide it is.
+      const pick = (list) => list[Math.floor(Math.random() * list.length)];
+      const material = pick(["gilt", "gilt", "silver", "walnut", "oak", "ebony"]);
+      const liner = pick(["linen", "linen", "velvet", "none"]);
+      const frame = el("span", { className: `moulding frame-${material} liner-${liner}` },
+        el("span", { className: "cove" }, el("span", { className: "lip" }, el("span", { className: "liner" },
+          el("img", { src: work.image, alt: `${work.title}, ${work.author}` })))));
+      const width = 0.75 + Math.random() * 0.6;
+      frame.style.setProperty("--fw", `clamp(${Math.round(12 * width)}px, ${(2 * width).toFixed(2)}vw, ${Math.round(30 * width)}px)`);
+      const painting = el("button", { type: "button", className: "frame loading", title: "Show full screen" }, frame);
+      // Hidden until the picture has loaded, so an empty frame doesn't flash up small first.
+      const picture = frame.querySelector("img");
+      const shown = () => painting.classList.remove("loading");
+      if (picture.complete) shown(); else { picture.addEventListener("load", shown); picture.addEventListener("error", shown); }
+      painting.addEventListener("click", () => openViewer(work, showLooked));
+      box.append(painting);
+    }
+    // A placard: the title and year, then the artist and where it hangs.
     box.append(el("div", { className: "caption" },
-      el("div", {},
-        el("p", { className: "label" }, kind),
-        el("h2", {}, link(work.title, work.link)),
-        el("p", { className: "byline" }, [work.author, work.date].filter(Boolean).join(", "))),
-      link("See it at the museum →", work.link, "more")));
+      el("div", {}, el("h2", {}, link(work.title, work.link)), work.date ? `, ${work.date}` : ""),
+      el("p", { className: "byline" }, work.author, " · ", link("Art Institute of Chicago", work.link)),
+      el("p", { className: "looked", id: "looked", hidden: true })));
     box.hidden = false;
+    showLooked();
   }
 
   // --- Credits ---
   const credits = document.getElementById("credits");
   credits.append("Quotes from ", link("ZenQuotes", "https://zenquotes.io/"));
-  if (item && item.source) credits.append(" · Today’s reading via ", item.source);
   if (work) credits.append(" · Art from ", link("the Art Institute of Chicago", "https://www.artic.edu/open-access"));
 
   // --- Calendar: the Tampermonkey script hands over Reddit time per day as JSON on <html data-reddit-usage>
@@ -497,9 +916,24 @@
     return minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
   }
 
+  // On this computer (localhost), where the script doesn't run, made-up time instead, so the calendar can be seen
+  // while working on the page. Marked as a sample. The real address never shows it.
+  const LOCAL = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+
+  function sampleUsage() {
+    const usage = {}, now = new Date();
+    for (let d = 1; d <= now.getDate(); d++) {
+      const seed = Math.sin(d * 12.9898) * 43758.5453 % 1;  // the same made-up month on every load
+      if (Math.abs(seed) < .6) usage[dayKey(new Date(now.getFullYear(), now.getMonth(), d))] = Math.abs(seed) * 70 * 60000;
+    }
+    return usage;
+  }
+
   function renderCalendar() {
     let usage;
     try { usage = JSON.parse(document.documentElement.dataset.redditUsage || "null"); } catch { usage = null; }
+    const sample = !usage && LOCAL;
+    if (sample) usage = sampleUsage();
     if (!usage) return;
 
     const now = new Date();
@@ -530,15 +964,11 @@
       grid.append(cell);
     }
 
-    const legend = el("div", { className: "cal-legend" }, "less ");
-    ["l0", "l1", "l2", "l3", "l4"].forEach((c) => legend.append(el("i", { className: c })));
-    legend.append(" more");
-
     const box = document.getElementById("usage");
     box.replaceChildren(
-      el("div", { className: "cal-head" }, el("p", { className: "label" }, `Reddit in ${monthName}`),
+      el("div", { className: "cal-head" }, el("p", { className: "label" }, `Reddit in ${monthName}${sample ? " (sample)" : ""}`),
          el("span", {}, `${visited} ${visited === 1 ? "day" : "days"} · ${duration(total)}`)),
-      grid, legend);
+      grid);
     box.hidden = false;
   }
 
