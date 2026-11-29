@@ -169,6 +169,43 @@
   .news strong { display: block; font-size: 1.35rem; line-height: 1.25; }
   .news span.sub { display: block; margin-top: 6px; font-size: .85rem; color: #ffffffb3; }
 
+  /* Art of the day: the whole work, never cropped, on a dark mat */
+  .art { padding: 0; overflow: hidden; }
+
+  .art .frame {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #08090a;
+    padding: clamp(16px, 3vw, 36px);
+  }
+
+  .art .frame img {
+    display: block;
+    max-width: 100%;
+    max-height: min(72vh, 760px);
+    width: auto;
+    height: auto;
+    box-shadow: 0 12px 40px #000000a0;
+  }
+
+  .art .caption {
+    display: flex;
+    justify-content: space-between;
+    align-items: end;
+    gap: 16px;
+    flex-wrap: wrap;
+    padding: 18px 24px 22px;
+  }
+
+  .art .caption .label { margin-bottom: 6px; }
+  .art h2 { margin: 0; font-family: var(--serif); font-size: clamp(1.3rem, 2.2vw, 1.6rem); font-weight: 600; line-height: 1.2; }
+  .art h2 a { text-decoration: none; }
+  .art h2 a:hover { text-decoration: underline; }
+  .art .byline { margin: 4px 0 0; color: var(--faint); }
+
+  .main { display: grid; gap: 20px; }
+
   /* Today's reading */
   .daily h2 {
     margin: 0 0 4px;
@@ -268,9 +305,11 @@
   /* --- Phones and narrow windows: one column, quote first, then the reading --- */
   @media (max-width: 820px) {
     .dash { grid-template-columns: minmax(0, 1fr); gap: 14px; padding-top: 18px; }
-    .side { display: contents; }
-    .quote-card { order: -2; }
+    .side, .main { display: contents; }
+    .quote-card { order: -3; }
+    .art { order: -2; }
     .daily { order: -1; }
+    .art .caption { padding: 14px 20px 18px; }
     .card { padding: 20px; }
     .daily img { width: calc(100% + 40px); margin: -20px -20px 20px; }
     .search input { width: 150px; }
@@ -293,7 +332,10 @@
 </header>
 
 <main class="dash">
-  <section class="card daily" id="daily" hidden></section>
+  <div class="main">
+    <section class="card art" id="art" hidden></section>
+    <section class="card daily" id="daily" hidden></section>
+  </div>
 
   <div class="side">
     <section class="card quote-card">
@@ -412,10 +454,35 @@
   const item = todaysItem();
   renderDaily(item);
 
+  // --- Art of the day: its own card, every day ---
+  function todaysArt() {
+    const art = (DATA && DATA.art) || {};
+    const today = dayKey(new Date());
+    if (art[today]) return art[today];
+    const earlier = Object.keys(art).filter((k) => k <= today).sort();
+    return earlier.length ? art[earlier[earlier.length - 1]] : null;
+  }
+
+  const work = todaysArt();
+  if (work) {
+    const box = document.getElementById("art");
+    const kind = /photo/i.test(work.type || "") ? "Photograph of the day" : "Painting of the day";
+    if (work.image) box.append(el("div", { className: "frame" },
+      link(el("img", { src: work.image, alt: `${work.title}, ${work.author}` }), work.link)));
+    box.append(el("div", { className: "caption" },
+      el("div", {},
+        el("p", { className: "label" }, kind),
+        el("h2", {}, link(work.title, work.link)),
+        el("p", { className: "byline" }, [work.author, work.date].filter(Boolean).join(", "))),
+      link("See it at the museum →", work.link, "more")));
+    box.hidden = false;
+  }
+
   // --- Credits ---
   const credits = document.getElementById("credits");
   credits.append("Quotes from ", link("ZenQuotes", "https://zenquotes.io/"));
   if (item && item.source) credits.append(" · Today’s reading via ", item.source);
+  if (work) credits.append(" · Art from ", link("the Art Institute of Chicago", "https://www.artic.edu/open-access"));
 
   // --- Calendar: the Tampermonkey script hands over Reddit time per day as JSON on <html data-reddit-usage>
   //     ("YYYY-MM-DD": milliseconds), then fires "reddit-usage". Without the script, there's no calendar. ---
