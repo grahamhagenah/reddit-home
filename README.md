@@ -2,13 +2,17 @@
 
 Where Reddit's homepage sends me instead: [reddit.grahamhagenah.com](https://reddit.grahamhagenah.com).
 
+A dashboard:
+
+- A painting or photograph of the day, from the [Art Institute of Chicago](https://api.artic.edu/docs/)'s
+  essential public-domain works, served from this site
+- Something to read each day, rotating through a passage from a classic book
+  ([Project Gutenberg](https://www.gutenberg.org)), a poem ([PoetryDB](https://poetrydb.org)) and Wikipedia's
+  featured article
 - A quote, different every visit ([ZenQuotes](https://zenquotes.io))
-- Something worth reading each day, rotating through a passage from a classic book
-  ([Project Gutenberg](https://www.gutenberg.org)), a painting ([the Art Institute of Chicago](https://api.artic.edu/docs/)),
-  a poem ([PoetryDB](https://poetrydb.org)) and Wikipedia's featured article
 - A button to [my news page](https://news.grahamhagenah.com)
-- A search bar back into Reddit: `r/name` or `u/name` goes straight there, anything else searches
-- A calendar of my Reddit time this month, drawn from what the
+- A Reddit card: a quiet search bar back into Reddit (`r/name` or `u/name` goes straight there, anything else
+  searches), and a calendar of my Reddit time this month from what the
   [Simple Reddit userscript](https://github.com/grahamhagenah/simple-reddit) records
 
 Reddit's homepage, Popular and All redirect here through that userscript.
