@@ -38,7 +38,7 @@
 
   a { color: inherit; }
 
-  /* --- Top bar: the date, and a quiet way back into Reddit --- */
+  /* --- Top bar: the date --- */
   .top {
     display: flex;
     justify-content: space-between;
@@ -55,16 +55,16 @@
   .search { position: relative; }
 
   .search input {
-    width: 200px;
-    height: 32px;
+    width: 100%;
+    height: 36px;
     padding: 0 12px 0 30px;
     font: inherit;
     font-size: 16px; /* 16px+ keeps iPhone from zooming in */
     color: var(--text);
-    background: transparent;
+    background: #ffffff05;
     border: 1px solid transparent;
     border-radius: 8px;
-    transition: background-color .15s, border-color .15s, width .2s;
+    transition: background-color .15s, border-color .15s;
   }
 
   .search::before {
@@ -96,19 +96,17 @@
   .search input:hover { background: #ffffff06; }
   .search input:focus, .search.asked input {
     outline: none;
-    width: 260px;
     background: #ffffff0a;
     border-color: #ffffff24;
   }
 
-  .asked-hint {
-    max-width: 1200px;
-    margin: 8px auto 0;
-    padding: 0 max(20px, 4vw);
-    text-align: right;
-    font-size: .8rem;
-    color: var(--faint);
-  }
+  .asked-hint { margin: 8px 0 0; font-size: .8rem; color: var(--faint); }
+
+  .usage { margin-top: 20px; }
+  .usage[hidden] { display: none; }
+
+  /* Sent here from a typed subreddit address: the Reddit card comes first */
+  .asked .reddit { order: -1; }
 
   /* --- Dashboard: reading on the left, the rest stacked on the right --- */
   .dash {
@@ -245,7 +243,7 @@
   .more { color: var(--accent); text-decoration: none; }
   .more:hover { text-decoration: underline; }
 
-  /* Calendar of Reddit time this month, drawn from data the Tampermonkey script hands over */
+  /* Reddit card: the quiet way back in, and a calendar of time there this month (data from the Tampermonkey script) */
   .cal-head {
     display: flex;
     justify-content: space-between;
@@ -312,8 +310,7 @@
     .art .caption { padding: 14px 20px 18px; }
     .card { padding: 20px; }
     .daily img { width: calc(100% + 40px); margin: -20px -20px 20px; }
-    .search input { width: 150px; }
-    .search input:focus, .search.asked input { width: 200px; }
+    .asked .reddit { order: -4; }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -325,10 +322,6 @@
 
 <header class="top">
   <div class="today" id="today"></div>
-  <form class="search" action="https://www.reddit.com/search/" method="get" autocomplete="off">
-    <input type="text" name="q" placeholder="r/…" aria-label="Search Reddit or go to a subreddit"
-           autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
-  </form>
 </header>
 
 <main class="dash">
@@ -349,7 +342,13 @@
       <span class="sub">news.grahamhagenah.com</span>
     </a>
 
-    <section class="card usage" id="usage" hidden></section>
+    <section class="card reddit" id="reddit">
+      <form class="search" action="https://www.reddit.com/search/" method="get" autocomplete="off">
+        <input type="text" name="q" placeholder="Reddit: search or r/…" aria-label="Search Reddit or go to a subreddit"
+               autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
+      </form>
+      <div class="usage" id="usage" hidden></div>
+    </section>
   </div>
 </main>
 
@@ -402,7 +401,8 @@
   if (asked && /^[A-Za-z0-9_-]+$/.test(asked)) {
     searchForm.q.value = `r/${asked}`;
     searchForm.classList.add("asked");
-    document.querySelector(".top").after(el("p", { className: "asked-hint" }, `Press Enter to open r/${asked}, or don’t.`));
+    document.body.classList.add("asked");
+    searchForm.after(el("p", { className: "asked-hint" }, `Press Enter to open r/${asked}, or don’t.`));
     if (!matchMedia("(pointer: coarse)").matches) searchForm.q.focus();
     history.replaceState(null, "", location.pathname);
   }
