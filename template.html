@@ -324,7 +324,7 @@
       box.append(link(el("img", { src: item.image, alt: item.title, loading: "lazy" }), item.link));
       box.append(el("h2", {}, link(item.title, item.link)),
                  el("p", { className: "byline" }, [item.author, item.date].filter(Boolean).join(", ")));
-      box.append(link("See it at the Met →", item.link, "more"));
+      box.append(link("See it at the museum →", item.link, "more"));
     } else if (item.kind === "poem") {
       box.append(el("h2", {}, item.title), el("p", { className: "byline" }, item.author));
       box.append(el("div", { className: "poem" }, ...item.lines.map((line) => el("div", {}, line))));
