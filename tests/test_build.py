@@ -64,6 +64,19 @@ class Poem(unittest.TestCase):
         self.assertIsNone(build.pick_poem([{"title": "x", "lines": ["one"]}], seed=0))
 
 
+class Painting(unittest.TestCase):
+    def test_reads_artwork(self):
+        item = build.parse_painting({"id": 27992, "title": "A Sunday on La Grande Jatte — 1884",
+                                     "artist_display": "Georges Seurat\nFrench, 1859–1891", "date_display": "1884–86",
+                                     "image_id": "2d484387-2509-5e8e-2c43-22f9981972eb"})
+        self.assertEqual(item["author"], "Georges Seurat")
+        self.assertEqual(item["link"], "https://www.artic.edu/artworks/27992")
+        self.assertEqual(item["image"], "https://www.artic.edu/iiif/2/2d484387-2509-5e8e-2c43-22f9981972eb/full/843,/0/default.jpg")
+
+    def test_no_image(self):
+        self.assertIsNone(build.parse_painting({"id": 1, "title": "x", "image_id": None}))
+
+
 class FeaturedArticle(unittest.TestCase):
     def test_reads_blurb(self):
         item = build.parse_featured(fixture("featured.html"))

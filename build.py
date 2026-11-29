@@ -29,6 +29,7 @@ TZ = ZoneInfo("America/New_York")
 BUILD_SECONDS = 240  # Stop fetching more days after this, so one slow source can't stall a build.
 DAYS_AHEAD = 7  # Days built in advance, so a missed scheduled build doesn't leave the page stale.
 USER_AGENT = f"reddit-home/1.0 (https://{DOMAIN}; a personal homepage)"
+CACHE = ROOT / "cache" / "books"  # Books already downloaded; GitHub keeps this folder between builds.
 
 # A different kind of thing each day, in this order.
 ROTATION = ["passage", "painting", "poem", "wikipedia"]
@@ -77,7 +78,8 @@ def fetch(url, timeout=20):
     host = urllib.parse.urlsplit(url).netloc
     if _host_failures.get(host, 0) >= 2:
         raise RuntimeError(f"skipping {host}: failed twice already this build")
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "*/*"})
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "AIC-User-Agent": USER_AGENT,
+                                                   "Accept": "*/*"})
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             return response.read().decode("utf-8", "replace")
@@ -205,45 +207,67 @@ def gutenberg_text(book_id):
     raise last
 
 
-def passage(seed):
-    book_id = BOOKS[seed % len(BOOKS)][0]
+def book_text(book_id):
+    """A book's text from the cache, or from Gutenberg (then cached). None if neither can be had."""
+    cached = CACHE / f"{book_id}.txt"
+    if cached.exists():
+        return cached.read_text()
     if book_id not in _books:
-        _books[book_id] = gutenberg_text(book_id)
-    item = parse_passage(_books[book_id], seed)
-    if item:
-        item["link"] = f"https://www.gutenberg.org/ebooks/{book_id}"
-        item["source"] = "Project Gutenberg"
-    return item
+        try:
+            _books[book_id] = gutenberg_text(book_id)
+            CACHE.mkdir(parents=True, exist_ok=True)
+            cached.write_text(_books[book_id])
+        except Exception as error:
+            note_error(f"book {book_id}", error)
+            _books[book_id] = None
+    return _books[book_id]
 
 
-# --- Painting from the Met ------------------------------------------------------------------------------
+def passage(seed):
+    """The day's book, or if it can't be had, the next one along that can."""
+    for step in range(len(BOOKS)):
+        book_id = BOOKS[(seed + step) % len(BOOKS)][0]
+        text = book_text(book_id)
+        item = parse_passage(text, seed) if text else None
+        if item:
+            item["link"] = f"https://www.gutenberg.org/ebooks/{book_id}"
+            item["source"] = "Project Gutenberg"
+            return item
+    return None
 
-MET = "https://collectionapi.metmuseum.org/public/collection/v1"
-_met_ids = []
+
+# --- Painting from the Art Institute of Chicago --------------------------------------------------------
+
+AIC = "https://api.artic.edu/api/v1/artworks/search"
+AIC_FIELDS = ["id", "title", "artist_display", "date_display", "image_id"]
+_paintings = []
+
+
+def aic_search(query):
+    params = json.dumps({**query, "fields": AIC_FIELDS, "limit": 100}, separators=(",", ":"))
+    return fetch_json(f"{AIC}?params={urllib.parse.quote(params)}").get("data") or []
+
+
+def parse_painting(art):
+    if not art.get("image_id"):
+        return None
+    artist = (art.get("artist_display") or "Unknown artist").split("\n")[0].strip()
+    return {"kind": "painting", "title": art.get("title", ""), "author": artist,
+            "date": art.get("date_display", ""),
+            "image": f"https://www.artic.edu/iiif/2/{art['image_id']}/full/843,/0/default.jpg",
+            "link": f"https://www.artic.edu/artworks/{art['id']}", "source": "the Art Institute of Chicago"}
 
 
 def painting(seed):
-    if "met" in _unreachable:
-        return None
-    if not _met_ids:
-        # Highlights of European Paintings, with images.
-        try:
-            found = fetch_json(f"{MET}/search?isHighlight=true&hasImages=true&departmentId=11&q=painting")
-        except Exception:
-            _unreachable.add("met")
-            raise
-        _met_ids.extend(found.get("objectIDs") or [])
-    if not _met_ids:
-        return None
-    for attempt in range(4):
-        object_id = _met_ids[(seed * 31 + attempt * 7) % len(_met_ids)]
-        art = fetch_json(f"{MET}/objects/{object_id}")
-        if art.get("isPublicDomain") and art.get("primaryImageSmall"):
-            return {"kind": "painting", "title": art.get("title", ""),
-                    "author": art.get("artistDisplayName") or "Unknown artist", "date": art.get("objectDate", ""),
-                    "image": art["primaryImageSmall"], "link": art.get("objectURL", ""),
-                    "source": "The Metropolitan Museum of Art"}
-    return None
+    if not _paintings:
+        # The museum's best-known public-domain paintings; failing that, any public-domain painting.
+        found = aic_search({"query": {"bool": {"must": [{"term": {"is_public_domain": True}},
+                                                        {"term": {"is_boosted": True}},
+                                                        {"term": {"artwork_type_id": 1}}]}}})
+        if len(found) < 10:
+            found = aic_search({"q": "painting", "query": {"term": {"is_public_domain": True}}})
+        _paintings.extend(p for p in (parse_painting(a) for a in found) if p)
+    return _paintings[(seed * 31) % len(_paintings)] if _paintings else None
 
 
 # --- Poem -----------------------------------------------------------------------------------------------
@@ -401,10 +425,9 @@ def build_sample():
                         "facts of life, and see if I could not learn what it had to teach, and not, when I came "
                         "to die, discover that I had not lived."] * 3,
          "link": "https://www.gutenberg.org/ebooks/205", "source": "Project Gutenberg"},
-        {"kind": "painting", "title": "Wheat Field with Cypresses", "author": "Vincent van Gogh", "date": "1889",
-         "image": "https://images.metmuseum.org/CRDImages/ep/web-large/DT1567.jpg",
-         "link": "https://www.metmuseum.org/art/collection/search/436535",
-         "source": "The Metropolitan Museum of Art"},
+        {"kind": "painting", "title": "A Sunday on La Grande Jatte — 1884", "author": "Georges Seurat",
+         "date": "1884–86", "image": "", "link": "https://www.artic.edu/artworks/27992",
+         "source": "the Art Institute of Chicago"},
         {"kind": "poem", "title": "Ozymandias", "author": "Percy Bysshe Shelley",
          "lines": ["I met a traveller from an antique land,", "Who said—“Two vast and trunkless legs of stone",
                    "Stand in the desert. . . . Near them, on the sand,", "",

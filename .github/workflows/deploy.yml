@@ -29,6 +29,12 @@ jobs:
       - uses: actions/checkout@v5
       # The readers against saved samples, so a change that breaks them isn't published.
       - run: python3 -m unittest
+      # Books downloaded by earlier builds, so Gutenberg is asked for each only once.
+      - uses: actions/cache@v4
+        with:
+          path: cache
+          key: books-${{ github.run_id }}
+          restore-keys: books-
       - run: python3 build.py
       - uses: actions/upload-pages-artifact@v4
         with:
