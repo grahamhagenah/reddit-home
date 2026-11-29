@@ -1,0 +1,94 @@
+"""The readers for each source, against saved samples, so a change that breaks one isn't published."""
+
+import json
+import unittest
+from pathlib import Path
+
+import build
+
+FIXTURES = Path(__file__).parent / "fixtures"
+
+
+def fixture(name):
+    return (FIXTURES / name).read_text()
+
+
+class Quotes(unittest.TestCase):
+    def test_drops_rate_limit_notice(self):
+        self.assertEqual(build.parse_quotes(json.loads(fixture("zenquotes.json"))), [["Less, but better.", "Dieter Rams"]])
+
+
+class Passage(unittest.TestCase):
+    def setUp(self):
+        self.book = fixture("book.txt")
+
+    def test_title_and_author_from_header(self):
+        item = build.parse_passage(self.book, seed=3)
+        self.assertEqual(item["title"], "Walden, and On The Duty Of Civil Disobedience")
+        self.assertEqual(item["author"], "Henry David Thoreau")
+
+    def test_whole_paragraphs_about_the_right_length(self):
+        item = build.parse_passage(self.book, seed=3, words=150)
+        words = sum(len(p.split()) for p in item["paragraphs"])
+        self.assertGreaterEqual(words, 60)
+        self.assertLessEqual(words, 150 * 1.4)
+        for paragraph in item["paragraphs"]:
+            self.assertNotIn("\n", paragraph)
+            self.assertNotIn("Gutenberg", paragraph)
+            self.assertFalse(paragraph.startswith("CHAPTER"))
+
+    def test_italics_underscores_removed(self):
+        for seed in range(40):
+            for paragraph in build.parse_passage(self.book, seed=seed)["paragraphs"]:
+                self.assertNotIn("_", paragraph)
+
+    def test_same_seed_same_passage(self):
+        self.assertEqual(build.parse_passage(self.book, 5), build.parse_passage(self.book, 5))
+
+    def test_long_paragraph_is_trimmed_at_a_sentence(self):
+        long = "Title: X\nAuthor: Y\n*** START OF IT ***\n\n" + "\n\n".join(
+            [" ".join(["This is one sentence of a very long essay."] * 200)] * 3) + "\n\n*** END OF IT ***"
+        item = build.parse_passage(long, seed=1, words=100)
+        self.assertEqual(len(item["paragraphs"]), 1)
+        self.assertTrue(item["paragraphs"][0].endswith("essay. …"))
+        self.assertLess(len(item["paragraphs"][0].split()), 130)
+
+
+class Poem(unittest.TestCase):
+    def test_picks_a_short_poem_and_drops_trailing_blank_lines(self):
+        item = build.pick_poem(json.loads(fixture("poems.json")), seed=0)
+        self.assertEqual(item["title"], "Ozymandias")
+        self.assertEqual(item["lines"][-1], "Half sunk a shattered visage lies, whose frown,")
+
+    def test_nothing_suitable(self):
+        self.assertIsNone(build.pick_poem([{"title": "x", "lines": ["one"]}], seed=0))
+
+
+class FeaturedArticle(unittest.TestCase):
+    def test_reads_blurb(self):
+        item = build.parse_featured(fixture("featured.html"))
+        self.assertEqual(item["title"], "Great Molasses Flood")
+        self.assertEqual(item["link"], "https://en.wikipedia.org/wiki/Great_Molasses_Flood")
+        self.assertTrue(item["extract"].startswith("The Great Molasses Flood occurred"))
+        self.assertTrue(item["extract"].endswith("through the streets."))
+        self.assertNotIn("[1]", item["extract"])
+        self.assertNotIn("Recently featured", item["extract"])
+        self.assertEqual(item["image"],
+                         "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a9/Example.jpg/640px-Example.jpg")
+
+    def test_empty_page(self):
+        self.assertIsNone(build.parse_featured(""))
+
+
+class Page(unittest.TestCase):
+    def test_script_json_cannot_close_the_script(self):
+        text = build.script_json({"x": "</script><b>&"})
+        self.assertNotIn("</script>", text)
+        self.assertEqual(json.loads(text), {"x": "</script><b>&"})
+
+    def test_template_has_data_slot(self):
+        self.assertIn("/*DATA*/null", (build.ROOT / "template.html").read_text())
+
+
+if __name__ == "__main__":
+    unittest.main()

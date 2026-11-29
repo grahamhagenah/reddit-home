@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e1113">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="robots" content="noindex">
+<title>Elsewhere</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='12' fill='%23ff4500'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #0e1113;
+    --text: #f2f2f2;
+    --soft: #ffffffd9;
+    --faint: #ffffff80;
+    --line: #ffffff14;
+    --accent: #ff4500;
+    --serif: ui-serif, Georgia, "Times New Roman", serif;
+  }
+
+  * { box-sizing: border-box; }
+
+  html { background: var(--bg); color-scheme: dark; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  a { color: inherit; }
+
+  /* Thin, quiet search bar: the only way back into Reddit */
+  .search {
+    display: flex;
+    justify-content: center;
+    padding: max(10px, env(safe-area-inset-top)) 16px 0;
+  }
+
+  .search input {
+    width: min(460px, 100%);
+    height: 38px;
+    padding: 0 18px;
+    font: inherit;
+    font-size: 16px; /* 16px+ keeps iPhone from zooming in */
+    color: var(--text);
+    background: #ffffff08;
+    border: 1px solid var(--line);
+    border-radius: 50px;
+    transition: background-color .15s, border-color .15s;
+  }
+
+  .search input::placeholder { color: #ffffff4d; }
+  .search input:focus { outline: none; background: #ffffff12; border-color: #ffffff40; }
+
+  main {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 32px;
+    padding: 64px max(24px, 6vw) 72px;
+    text-align: center;
+  }
+
+  /* Quote */
+  .quote {
+    max-width: 680px;
+    margin: 0;
+    font-family: var(--serif);
+    font-size: clamp(1.6rem, 6.5vw, 2.4rem);
+    line-height: 1.35;
+    text-wrap: balance;
+  }
+
+  .quote-author { margin-top: -12px; font-size: clamp(1.05rem, 4vw, 1.2rem); }
+  .quote-author a { color: var(--accent); text-decoration: none; }
+  .quote-author a:hover { text-decoration: underline; }
+
+  /* Call to action */
+  .cta {
+    display: inline-flex;
+    align-items: center;
+    padding: 16px 28px;
+    border-radius: 50px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 1.1rem;
+    font-weight: 600;
+    text-decoration: none;
+    box-shadow: 0 6px 20px #ff450040;
+    transition: transform .15s, background-color .15s;
+  }
+
+  .cta:hover, .cta:active { background: #ff5a1f; transform: translateY(-1px); }
+
+  /* Today's reading */
+  .daily {
+    width: 100%;
+    max-width: 620px;
+    padding-top: 36px;
+    border-top: 1px solid var(--line);
+    text-align: left;
+  }
+
+  .daily[hidden] { display: none; }
+
+  .daily .label {
+    margin: 0 0 14px;
+    font-family: inherit;
+    line-height: 1.5;
+    font-size: .72rem;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--faint);
+  }
+
+  .daily h2 {
+    margin: 0 0 4px;
+    font-family: var(--serif);
+    font-size: 1.55rem;
+    font-weight: 600;
+    line-height: 1.25;
+  }
+
+  .daily h2 a { text-decoration: none; }
+  .daily h2 a:hover { text-decoration: underline; }
+  .daily .byline { margin: 0 0 22px; font-family: inherit; font-size: 1rem; line-height: 1.5; color: var(--faint); }
+
+  .daily p, .poem {
+    margin: 0 0 1em;
+    font-family: var(--serif);
+    font-size: 1.14rem;
+    line-height: 1.75;
+    color: var(--soft);
+  }
+
+  .poem div:empty { height: .9em; }
+
+  .daily img {
+    display: block;
+    width: 100%;
+    max-height: 72vh;
+    object-fit: contain;
+    margin: 0 0 18px;
+    border-radius: 6px;
+  }
+
+  .more { color: var(--accent); text-decoration: none; }
+  .more:hover { text-decoration: underline; }
+
+  /* Calendar of Reddit time this month, drawn from data the Tampermonkey script hands over */
+  .usage {
+    width: 100%;
+    max-width: 300px;
+    padding-top: 32px;
+    border-top: 1px solid var(--line);
+    text-align: left;
+  }
+
+  .usage[hidden] { display: none; }
+
+  .cal-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    margin-bottom: 12px;
+    font-size: .85rem;
+  }
+
+  .cal-head span { color: var(--faint); }
+
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .cal-dow { padding-bottom: 2px; font-size: .62rem; text-align: center; color: #ffffff66; }
+
+  .cal-day {
+    aspect-ratio: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    background: #ffffff0d;
+    font-size: .62rem;
+    color: #ffffff4d;
+  }
+
+  .cal-day.future { background: transparent; }
+  .cal-day.today { outline: 1px solid #ffffff80; outline-offset: -1px; }
+  .l1 { background: #ff450040; color: #ffffffa0; }
+  .l2 { background: #ff450073; color: #ffffffc0; }
+  .l3 { background: #ff4500b3; color: #fff; }
+  .l4 { background: #ff4500; color: #fff; }
+
+  .cal-legend {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 3px;
+    margin-top: 10px;
+    font-size: .62rem;
+    color: var(--faint);
+  }
+
+  .cal-legend i { width: 10px; height: 10px; border-radius: 2px; }
+  .l0 { background: #ffffff0d; }
+
+  footer {
+    padding: 0 24px max(32px, env(safe-area-inset-bottom));
+    text-align: center;
+    font-size: .72rem;
+    color: #ffffff59;
+  }
+
+  footer a { text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+
+<form class="search" action="https://www.reddit.com/search/" method="get" autocomplete="off">
+  <input type="text" name="q" placeholder="Search or r/subreddit" aria-label="Search Reddit or go to a subreddit"
+         autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
+</form>
+
+<main>
+  <blockquote class="quote" id="quote"></blockquote>
+  <div class="quote-author" id="quote-author"></div>
+
+  <section class="daily" id="daily" hidden></section>
+
+  <a class="cta" href="https://news.grahamhagenah.com">Read the news instead →</a>
+
+  <section class="usage" id="usage" hidden></section>
+</main>
+
+<footer id="credits"></footer>
+
+<script>
+  const DATA = /*DATA*/null;
+
+  // --- Small helpers ---
+  function el(tag, props = {}, ...children) {
+    const node = document.createElement(tag);
+    Object.assign(node, props);
+    node.append(...children.filter((c) => c !== null && c !== undefined && c !== ""));
+    return node;
+  }
+
+  function link(text, href, className) {
+    return el("a", { href, className: className || "", target: "_blank", rel: "noopener" }, text);
+  }
+
+  function dayKey(date) {
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  }
+
+  // --- Search: r/name and u/name go straight there, anything else searches Reddit ---
+  document.querySelector(".search").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const value = event.target.q.value.trim();
+    if (!value) return;
+    const m = value.match(/^\/?(r|u)\/([A-Za-z0-9_-]+)\/?$/i);
+    window.location.href = m
+      ? `https://www.reddit.com/${m[1].toLowerCase() === "u" ? "user" : "r"}/${m[2]}/`
+      : `https://www.reddit.com/search/?q=${encodeURIComponent(value)}`;
+  });
+
+  // --- A different quote each visit ---
+  const quotes = (DATA && DATA.quotes) || [["Less, but better.", "Dieter Rams"]];
+  const [quoteText, quoteAuthor] = quotes[Math.floor(Math.random() * quotes.length)];
+  document.getElementById("quote").textContent = `“${quoteText}”`;
+  document.getElementById("quote-author").append(
+    "— ", link(quoteAuthor, `https://en.wikipedia.org/wiki/Special:Search?search=${encodeURIComponent(quoteAuthor)}`));
+
+  // --- Today's reading: whichever day the build made for today, else the latest before it ---
+  const LABELS = { passage: "Passage of the day", painting: "Painting of the day", poem: "Poem of the day",
+                   wikipedia: "From Wikipedia today" };
+
+  function todaysItem() {
+    const days = (DATA && DATA.days) || {};
+    const today = dayKey(new Date());
+    if (days[today]) return days[today];
+    const earlier = Object.keys(days).filter((k) => k <= today).sort();
+    return earlier.length ? days[earlier[earlier.length - 1]] : null;
+  }
+
+  function renderDaily(item) {
+    const box = document.getElementById("daily");
+    if (!item) return;
+    box.append(el("p", { className: "label" }, LABELS[item.kind] || "Today"));
+
+    if (item.kind === "passage") {
+      box.append(el("h2", {}, item.title), el("p", { className: "byline" }, item.author));
+      item.paragraphs.forEach((text) => box.append(el("p", {}, text)));
+      box.append(link("Keep reading →", item.link, "more"));
+    } else if (item.kind === "painting") {
+      box.append(link(el("img", { src: item.image, alt: item.title, loading: "lazy" }), item.link));
+      box.append(el("h2", {}, link(item.title, item.link)),
+                 el("p", { className: "byline" }, [item.author, item.date].filter(Boolean).join(", ")));
+      box.append(link("See it at the Met →", item.link, "more"));
+    } else if (item.kind === "poem") {
+      box.append(el("h2", {}, item.title), el("p", { className: "byline" }, item.author));
+      box.append(el("div", { className: "poem" }, ...item.lines.map((line) => el("div", {}, line))));
+    } else if (item.kind === "wikipedia") {
+      if (item.image) box.append(link(el("img", { src: item.image, alt: "", loading: "lazy" }), item.link));
+      box.append(el("h2", {}, link(item.title, item.link)), el("p", {}, item.extract));
+      box.append(link("Read the article →", item.link, "more"));
+    }
+    box.hidden = false;
+  }
+
+  const item = todaysItem();
+  renderDaily(item);
+
+  // --- Credits ---
+  const credits = document.getElementById("credits");
+  credits.append("Quotes from ", link("ZenQuotes", "https://zenquotes.io/"));
+  if (item && item.source) credits.append(" · Today’s reading via ", item.source);
+
+  // --- Calendar: the Tampermonkey script hands over Reddit time per day as JSON on <html data-reddit-usage>
+  //     ("YYYY-MM-DD": milliseconds), then fires "reddit-usage". Without the script, there's no calendar. ---
+  function level(ms) {
+    const minutes = ms / 60000;
+    return minutes < 5 ? 1 : minutes < 15 ? 2 : minutes < 30 ? 3 : 4;
+  }
+
+  function duration(ms) {
+    const minutes = Math.round(ms / 60000);
+    if (minutes < 1) return "<1m";
+    return minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+  }
+
+  function renderCalendar() {
+    let usage;
+    try { usage = JSON.parse(document.documentElement.dataset.redditUsage || "null"); } catch { usage = null; }
+    if (!usage) return;
+
+    const now = new Date();
+    const year = now.getFullYear(), month = now.getMonth();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const monthName = now.toLocaleString("en-US", { month: "long" });
+    const today = dayKey(now);
+
+    let total = 0, visited = 0;
+    const grid = el("div", { className: "cal-grid" });
+    "SMTWTFS".split("").forEach((d) => grid.append(el("div", { className: "cal-dow" }, d)));
+    for (let i = 0; i < new Date(year, month, 1).getDay(); i++) grid.append(el("div"));
+
+    for (let d = 1; d <= daysInMonth; d++) {
+      const key = dayKey(new Date(year, month, d));
+      const cell = el("div", { className: "cal-day" }, String(d));
+      if (key in usage) {
+        total += usage[key];
+        visited++;
+        cell.classList.add(`l${level(usage[key])}`);
+        cell.title = `${monthName} ${d}: ${duration(usage[key])} on Reddit`;
+      } else if (key > today) {
+        cell.classList.add("future");
+      } else {
+        cell.title = `${monthName} ${d}: no Reddit`;
+      }
+      if (key === today) cell.classList.add("today");
+      grid.append(cell);
+    }
+
+    const legend = el("div", { className: "cal-legend" }, "less ");
+    ["l0", "l1", "l2", "l3", "l4"].forEach((c) => legend.append(el("i", { className: c })));
+    legend.append(" more");
+
+    const box = document.getElementById("usage");
+    box.replaceChildren(
+      el("div", { className: "cal-head" }, el("strong", {}, `Reddit in ${monthName}`),
+         el("span", {}, `${visited} ${visited === 1 ? "day" : "days"} · ${duration(total)}`)),
+      grid, legend);
+    box.hidden = false;
+  }
+
+  renderCalendar();
+  document.addEventListener("reddit-usage", renderCalendar);
+</script>
+</body>
+</html>

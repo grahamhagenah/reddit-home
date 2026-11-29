@@ -1,0 +1,341 @@
+"""Builds the page Reddit's homepage sends you to: a quote, something worth reading each day, a button to
+the news, and a search bar back into Reddit for when you actually mean to go.
+
+Everything is fetched here, at build time, for today and the next week, so the page itself is plain static
+HTML that loads instantly and keeps working on days a scheduled build doesn't run.
+
+    python3 build.py            # writes dist/index.html
+    python3 build.py --sample   # the same page from built-in sample data, without the network
+
+Standard library only.
+"""
+
+import json
+import re
+import sys
+import urllib.parse
+import urllib.request
+from datetime import datetime, timedelta
+from html.parser import HTMLParser
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+ROOT = Path(__file__).parent
+OUT = ROOT / "dist"
+DOMAIN = "reddit.grahamhagenah.com"
+TZ = ZoneInfo("America/New_York")
+DAYS_AHEAD = 7  # Days built in advance, so a missed scheduled build doesn't leave the page stale.
+USER_AGENT = f"reddit-home/1.0 (https://{DOMAIN}; a personal homepage)"
+
+# A different kind of thing each day, in this order.
+ROTATION = ["passage", "painting", "poem", "wikipedia"]
+
+# The daily passage comes from one of these (Project Gutenberg ids). Title and author come from the book's
+# own header, so these names are only for reading this list.
+BOOKS = [
+    (205, "Walden, Thoreau"),
+    (2680, "Meditations, Marcus Aurelius"),
+    (3600, "Essays, Montaigne"),
+    (2944, "Essays, First Series, Emerson"),
+    (2500, "Siddhartha, Hesse"),
+    (145, "Middlemarch, George Eliot"),
+    (1399, "Anna Karenina, Tolstoy"),
+    (2701, "Moby-Dick, Melville"),
+    (1342, "Pride and Prejudice, Austen"),
+    (84, "Frankenstein, Mary Shelley"),
+]
+PASSAGE_WORDS = 450
+
+FALLBACK_QUOTES = [
+    ["Clarity comes from subtraction.", "Greg McKeown"],
+    ["Less, but better.", "Dieter Rams"],
+    ["It is not daily increase but daily decrease; hack away the unessential.", "Bruce Lee"],
+    ["A man is rich in proportion to the number of things he can afford to let alone.", "Henry David Thoreau"],
+    ["You have power over your mind, not outside events. Realize this, and you will find strength.",
+     "Marcus Aurelius"],
+    ["Perfection is achieved not when there is nothing more to add, but when there is nothing left to take "
+     "away.", "Antoine de Saint-Exupéry"],
+]
+
+
+def fetch(url, timeout=30):
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        return response.read().decode("utf-8", "replace")
+
+
+def fetch_json(url, timeout=30):
+    return json.loads(fetch(url, timeout))
+
+
+# --- Quotes ---------------------------------------------------------------------------------------------
+
+def parse_quotes(data):
+    """ZenQuotes' batch, minus the fake quote it sends back when rate-limited."""
+    return [[d["q"].strip(), d["a"].strip()] for d in data
+            if isinstance(d, dict) and d.get("q") and d.get("a") and d["a"] != "zenquotes.io"]
+
+
+def quotes():
+    try:
+        found = parse_quotes(fetch_json("https://zenquotes.io/api/quotes"))
+        if found:
+            return found
+    except Exception as error:
+        print(f"quotes: {error}", file=sys.stderr)
+    return FALLBACK_QUOTES
+
+
+# --- Passage from a book --------------------------------------------------------------------------------
+
+def is_heading(paragraph):
+    return bool(re.match(r"(CHAPTER|BOOK|PART|LETTER|ESSAY|SECTION)\b", paragraph, re.I)) or (
+        paragraph.isupper() and len(paragraph) < 100)
+
+
+def is_prose(paragraph):
+    return (len(paragraph) >= 250 and not paragraph.isupper() and not paragraph.startswith("[")
+            and "gutenberg" not in paragraph.lower())
+
+
+def trim_to_words(paragraph, words):
+    """Cut a long paragraph at the end of the sentence that reaches about `words` words."""
+    sentences = re.split(r"(?<=[.!?;])\s+", paragraph)
+    kept, count = [], 0
+    for sentence in sentences:
+        kept.append(sentence)
+        count += len(sentence.split())
+        if count >= words:
+            break
+    text = " ".join(kept)
+    return text if len(kept) == len(sentences) else text + " …"
+
+
+def parse_passage(text, seed, words=PASSAGE_WORDS):
+    """A run of whole paragraphs, about `words` long, from a Gutenberg plain-text book, chosen by `seed`."""
+    title = re.search(r"^Title:\s*(.+?)\s*$", text, re.M)
+    author = re.search(r"^Author:\s*(.+?)\s*$", text, re.M)
+    start = re.search(r"\*\*\*\s*START OF.*?\*\*\*", text)
+    end = re.search(r"\*\*\*\s*END OF", text)
+    body = text[start.end() if start else 0: end.start() if end else len(text)]
+
+    paragraphs = [re.sub(r"\s+", " ", p).strip() for p in re.split(r"\r?\n\s*\r?\n", body)]
+    paragraphs = [re.sub(r"_([^_]+)_", r"\1", p) for p in paragraphs if p]
+    # Skip the front and back matter: contents, prefaces' lists, indexes.
+    low, high = len(paragraphs) // 20, len(paragraphs) - len(paragraphs) // 20
+    starts = [i for i in range(low, high) if is_prose(paragraphs[i])]
+    if not starts:
+        return None
+
+    i = starts[(seed * 7919) % len(starts)]
+    chosen, count = [], 0
+    while i < len(paragraphs) and count < words:
+        paragraph = paragraphs[i]
+        if chosen and is_heading(paragraph):
+            break
+        size = len(paragraph.split())
+        if not chosen and size > words * 1.4:
+            chosen.append(trim_to_words(paragraph, words))
+            break
+        if chosen and count + size > words * 1.4:
+            break
+        if not paragraph.startswith("["):
+            chosen.append(paragraph)
+            count += size
+        i += 1
+
+    return {"kind": "passage", "title": title.group(1) if title else "", "author": author.group(1) if author else "",
+            "paragraphs": chosen}
+
+
+_books = {}
+
+
+def passage(seed):
+    book_id = BOOKS[seed % len(BOOKS)][0]
+    if book_id not in _books:
+        _books[book_id] = fetch(f"https://www.gutenberg.org/cache/epub/{book_id}/pg{book_id}.txt", timeout=60)
+    item = parse_passage(_books[book_id], seed)
+    if item:
+        item["link"] = f"https://www.gutenberg.org/ebooks/{book_id}"
+        item["source"] = "Project Gutenberg"
+    return item
+
+
+# --- Painting from the Met ------------------------------------------------------------------------------
+
+MET = "https://collectionapi.metmuseum.org/public/collection/v1"
+_met_ids = []
+
+
+def painting(seed):
+    if not _met_ids:
+        # Highlights of European Paintings, with images.
+        found = fetch_json(f"{MET}/search?isHighlight=true&hasImages=true&departmentId=11&q=painting")
+        _met_ids.extend(found.get("objectIDs") or [])
+    for attempt in range(8):
+        object_id = _met_ids[(seed * 31 + attempt * 7) % len(_met_ids)]
+        art = fetch_json(f"{MET}/objects/{object_id}")
+        if art.get("isPublicDomain") and art.get("primaryImageSmall"):
+            return {"kind": "painting", "title": art.get("title", ""),
+                    "author": art.get("artistDisplayName") or "Unknown artist", "date": art.get("objectDate", ""),
+                    "image": art["primaryImageSmall"], "link": art.get("objectURL", ""),
+                    "source": "The Metropolitan Museum of Art"}
+    return None
+
+
+# --- Poem -----------------------------------------------------------------------------------------------
+
+def pick_poem(poems, seed):
+    """A short poem (4 to 40 lines) from PoetryDB's random batch."""
+    fits = sorted((p for p in poems if isinstance(p, dict) and isinstance(p.get("lines"), list)
+                   and 4 <= len(p["lines"]) <= 40), key=lambda p: p.get("title", ""))
+    if not fits:
+        return None
+    poem = fits[seed % len(fits)]
+    lines = [line.rstrip() for line in poem["lines"]]
+    while lines and not lines[-1]:
+        lines.pop()
+    return {"kind": "poem", "title": poem.get("title", ""), "author": poem.get("author", ""), "lines": lines,
+            "link": "https://en.wikipedia.org/wiki/Special:Search?search="
+                    + urllib.parse.quote(poem.get("author", "")),
+            "source": "PoetryDB"}
+
+
+def poem(seed):
+    return pick_poem(fetch_json("https://poetrydb.org/random/30"), seed)
+
+
+# --- Wikipedia's featured article -----------------------------------------------------------------------
+
+class FeaturedArticle(HTMLParser):
+    """Reads the blurb on a "Today's featured article" page: its first paragraph's text, the bold link to the
+    article, and the first picture."""
+
+    def __init__(self):
+        super().__init__()
+        self.depth = {"p": 0, "b": 0, "sup": 0, "style": 0}
+        self.paragraphs_seen = 0
+        self.text = []
+        self.title = self.href = self.image = ""
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "img" and not self.image and int(attrs.get("width") or 100) >= 60:
+            self.image = attrs.get("src", "")
+        if tag in self.depth:
+            self.depth[tag] += 1
+            if tag == "p":
+                self.paragraphs_seen += 1
+        if (tag == "a" and self.in_first_paragraph() and self.depth["b"] and not self.href
+                and (attrs.get("href") or "").startswith("/wiki/")):
+            self.href, self.title = attrs["href"], attrs.get("title", "")
+
+    def handle_endtag(self, tag):
+        if tag in self.depth and self.depth[tag]:
+            self.depth[tag] -= 1
+
+    def handle_data(self, data):
+        if self.in_first_paragraph() and not self.depth["sup"] and not self.depth["style"]:
+            self.text.append(data)
+
+    def in_first_paragraph(self):
+        return self.paragraphs_seen == 1 and self.depth["p"] > 0
+
+
+def parse_featured(page_html):
+    reader = FeaturedArticle()
+    reader.feed(page_html)
+    extract = re.sub(r"\s+", " ", "".join(reader.text)).strip()
+    extract = re.sub(r"\s*\(\s*Full\s+article\s*\.*\s*\)\s*$", "", extract)
+    if not extract or not reader.href:
+        return None
+    image = reader.image
+    if image.startswith("//"):
+        image = "https:" + image
+    if "/thumb/" in image:
+        image = re.sub(r"/\d+px-", "/640px-", image)
+    return {"kind": "wikipedia", "title": reader.title or urllib.parse.unquote(reader.href[6:]).replace("_", " "),
+            "extract": extract, "image": image, "link": "https://en.wikipedia.org" + reader.href,
+            "source": "Wikipedia"}
+
+
+def wikipedia(day):
+    page = f"Wikipedia:Today's featured article/{day.strftime('%B')} {day.day}, {day.year}"
+    found = fetch_json("https://en.wikipedia.org/w/api.php?action=parse&format=json&formatversion=2"
+                       "&prop=text&redirects=1&page=" + urllib.parse.quote(page))
+    return parse_featured(found.get("parse", {}).get("text", ""))
+
+
+# --- Putting it together --------------------------------------------------------------------------------
+
+def daily_item(day):
+    """The day's kind from the rotation, or the next kind along if that one can't be had today."""
+    seed = day.toordinal()
+    makers = {"passage": lambda: passage(seed), "painting": lambda: painting(seed),
+              "poem": lambda: poem(seed), "wikipedia": lambda: wikipedia(day)}
+    for step in range(len(ROTATION)):
+        kind = ROTATION[(seed + step) % len(ROTATION)]
+        try:
+            item = makers[kind]()
+            if item:
+                return item
+        except Exception as error:
+            print(f"{day} {kind}: {error}", file=sys.stderr)
+    return None
+
+
+def script_json(data):
+    """JSON that's safe inside a <script> element."""
+    return (json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+            .replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026"))
+
+
+def write_page(data):
+    page = (ROOT / "template.html").read_text().replace("/*DATA*/null", script_json(data))
+    OUT.mkdir(exist_ok=True)
+    (OUT / "index.html").write_text(page)
+    (OUT / "CNAME").write_text(DOMAIN + "\n")
+    print(f"wrote {OUT / 'index.html'}: {len(data['quotes'])} quotes, days {sorted(data['days'])}")
+
+
+def build():
+    today = datetime.now(TZ).date()
+    days = {}
+    # From yesterday, for anywhere it's still yesterday, through the next week.
+    for offset in range(-1, DAYS_AHEAD):
+        day = today + timedelta(days=offset)
+        item = daily_item(day)
+        if item:
+            days[day.isoformat()] = item
+    write_page({"quotes": quotes(), "days": days, "built": datetime.now(TZ).isoformat(timespec="minutes")})
+
+
+def build_sample():
+    """The page with made-up data, to look at a change without the network."""
+    today = datetime.now(TZ).date()
+    samples = [
+        {"kind": "passage", "title": "Walden", "author": "Henry David Thoreau",
+         "paragraphs": ["I went to the woods because I wished to live deliberately, to front only the essential "
+                        "facts of life, and see if I could not learn what it had to teach, and not, when I came "
+                        "to die, discover that I had not lived."] * 3,
+         "link": "https://www.gutenberg.org/ebooks/205", "source": "Project Gutenberg"},
+        {"kind": "painting", "title": "Wheat Field with Cypresses", "author": "Vincent van Gogh", "date": "1889",
+         "image": "https://images.metmuseum.org/CRDImages/ep/web-large/DT1567.jpg",
+         "link": "https://www.metmuseum.org/art/collection/search/436535",
+         "source": "The Metropolitan Museum of Art"},
+        {"kind": "poem", "title": "Ozymandias", "author": "Percy Bysshe Shelley",
+         "lines": ["I met a traveller from an antique land,", "Who said—“Two vast and trunkless legs of stone",
+                   "Stand in the desert. . . . Near them, on the sand,", "",
+                   "Half sunk a shattered visage lies…"],
+         "link": "https://en.wikipedia.org/wiki/Ozymandias", "source": "PoetryDB"},
+        {"kind": "wikipedia", "title": "Sample article",
+         "extract": "A sample of what Wikipedia's featured article looks like here: a paragraph or so of summary.",
+         "image": "", "link": "https://en.wikipedia.org/wiki/Main_Page", "source": "Wikipedia"},
+    ]
+    days = {(today + timedelta(days=n)).isoformat(): samples[(today.toordinal() + n) % 4] for n in range(-1, 7)}
+    write_page({"quotes": FALLBACK_QUOTES, "days": days, "built": "sample"})
+
+
+if __name__ == "__main__":
+    build_sample() if "--sample" in sys.argv else build()
