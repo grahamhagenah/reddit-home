@@ -856,8 +856,11 @@
     const aspect = picture.naturalWidth / picture.naturalHeight;
     if (!frames.length || !aspect) return;
     const off = (f) => Math.abs(Math.log(f.aspect / aspect));
-    const near = frames.filter((f) => off(f) < Math.log(1.3));
-    const choices = near.length ? near : [frames.reduce((a, b) => (off(a) <= off(b) ? a : b))];
+    // On this computer, ?frame=met-461189 hangs that frame (whichever way round suits), to look at a new one
+    const asked = LOCAL && new URLSearchParams(location.search).get("frame");
+    const pool = asked ? frames.filter((f) => f.file.startsWith(`${asked}.`) || f.file.startsWith(`${asked}-`)) : frames;
+    const near = pool.filter((f) => off(f) < Math.log(1.3));
+    const choices = near.length ? near : [(pool.length ? pool : frames).reduce((a, b) => (off(a) <= off(b) ? a : b))];
     const now = new Date();
     const dayNumber = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000);
     const chosen = choices[dayNumber % choices.length];

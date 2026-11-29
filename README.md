@@ -8,7 +8,9 @@ A painting filling the screen, with a quiet column beside it:
   essential public-domain works, served from this site, hung in a real historical frame photographed by
   [The Met](https://www.metmuseum.org/about-the-met/policies-and-documents/open-access) (public domain), the
   same one all day, chosen to suit the painting's shape. The frames are cut out of The Met's photos
-  by `tools/cut-frames.py` (run by hand; it needs Pillow), which also tones the black-and-white ones to gilt.
+  by `tools/cut-frames.py` (run by hand; it needs Pillow), which can tone a black-and-white photo of a gilt
+  frame to gold. Eleven frames: gilt, ebony, ebony with gilding, a blue one with silver ornament, and one
+  inlaid with stone. On localhost, `?frame=met-461189` hangs a given one, to look at a new frame.
   Click it to look closely full screen: zoom and drag around it, with a timer, and the time you've spent with
   each painting kept in the browser
 - A quote of the day ([ZenQuotes](https://zenquotes.io)), the same all day and not repeated for months

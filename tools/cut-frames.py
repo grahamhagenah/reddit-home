@@ -12,6 +12,7 @@ Run by hand, not by the build: it needs Pillow and NumPy, which the build doesn'
 """
 import json
 import sys
+import time
 import urllib.request
 from collections import deque
 from pathlib import Path
@@ -25,11 +26,16 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def backdrop_mask(rgb):
-    """Pixels that look like the photo's backdrop: pale and nearly colorless."""
+    """Pixels that look like the photo's backdrop: close to the color around the photo's edges (white on
+    some photos, pale gray on others) and nearly colorless."""
     a = rgb.astype(np.int16)
-    light = a.mean(axis=2)
+    edges = np.concatenate([a[:4].reshape(-1, 3), a[-4:].reshape(-1, 3), a[:, :4].reshape(-1, 3), a[:, -4:].reshape(-1, 3)])
+    backdrop = np.median(edges, axis=0)
+    if backdrop.mean() < 170:  # the frame fills the photo to its edges: assume the usual white backdrop
+        backdrop = np.array([255, 255, 255])
+    near = np.abs(a - backdrop).sum(axis=2) < 150
     spread = a.max(axis=2) - a.min(axis=2)
-    return (light > 200) & (spread < 30)
+    return near & (spread < 30) & (a.mean(axis=2) > 150)
 
 
 def flood(mask, seeds):
@@ -81,7 +87,7 @@ def cut(src, out_dir, name, tone):
     opening = flood(back & ~outside, seeds)
     oy, ox = np.where(opening)
     if len(oy) == 0:
-        raise SystemExit(f"{name}: no opening found")
+        raise ValueError(f"{name}: no opening found")
     # The opening's straight sides: the rows and columns it fills most of, so a stray pale spot on the
     # frame's inner edge doesn't move them
     orow = opening.sum(axis=1); ocol = opening.sum(axis=0)
@@ -133,6 +139,7 @@ if __name__ == "__main__":
     for arg in sys.argv[1:]:
         oid, _, tone = arg.partition(":")
         info = met(oid)
+        time.sleep(1)
         if not info.get("isPublicDomain"):
             raise SystemExit(f"{oid} isn't public domain")
         src = src_dir / f"{oid}.jpg"
@@ -142,6 +149,9 @@ if __name__ == "__main__":
         about = {"title": info["title"], "date": info.get("objectDate", ""),
                  "made": info.get("culture") or info.get("country") or "",
                  "link": info.get("objectURL") or f"https://www.metmuseum.org/art/collection/search/{oid}"}
-        for version in cut(src, out_dir, f"met-{oid}", tone):
-            frames.append({**version, **about})
+        try:
+            for version in cut(src, out_dir, f"met-{oid}", tone):
+                frames.append({**version, **about})
+        except ValueError as error:
+            print(f"skipped: {error}")
     (out_dir / "frames.json").write_text(json.dumps(frames, indent=1, ensure_ascii=False) + "\n")
