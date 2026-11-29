@@ -248,6 +248,7 @@
 <footer id="credits"></footer>
 
 <script>
+{ // In a block, so nothing here leaks into the page's globals.
   const DATA = /*DATA*/null;
 
   // --- Small helpers ---
@@ -404,6 +405,7 @@
 
   renderCalendar();
   document.addEventListener("reddit-usage", renderCalendar);
+}
 </script>
 </body>
 </html>
