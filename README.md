@@ -1,6 +1,12 @@
 # Elsewhere
 
-Where Reddit's homepage sends me instead: [reddit.grahamhagenah.com](https://reddit.grahamhagenah.com).
+**Retired.** [reddit.grahamhagenah.com](https://reddit.grahamhagenah.com) now redirects to
+[start.grahamhagenah.com](https://start.grahamhagenah.com) ([its repo](https://github.com/grahamhagenah/start-page)),
+which took over the Reddit chart and search, and where Reddit's homepage sends me now. The deploy publishes only
+the redirect in `redirect/` (a subreddit's `?r=` goes along); the page below is kept for reference but no longer
+built.
+
+It was where Reddit's homepage sent me instead.
 
 A painting filling the screen, with a quiet column beside it:
 
