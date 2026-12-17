@@ -4,10 +4,15 @@
 <meta charset="utf-8">
 <meta name="robots" content="noindex">
 <title>Moved to start.grahamhagenah.com</title>
-<!-- This page is retired: everything here is on start.grahamhagenah.com now. A subreddit's address sent here
-     as ?r=name goes along, so the search there is ready for it. -->
-<script>location.replace("https://start.grahamhagenah.com/" + location.search + location.hash);</script>
-<meta http-equiv="refresh" content="0; url=https://start.grahamhagenah.com/">
+<!-- This page is retired: everything here is on start.grahamhagenah.com now. That page shows its Reddit
+     search only when it's come from Reddit, so ?reddit goes along to say so; a subreddit's address sent here as
+     ?r=name goes along as it is, which says so too, and has the search there ready for it. -->
+<script>
+  const from = new URLSearchParams(location.search);
+  if (!from.has("r")) from.set("reddit", "");
+  location.replace("https://start.grahamhagenah.com/?" + from.toString().replace(/=(&|$)/g, "$1") + location.hash);
+</script>
+<meta http-equiv="refresh" content="0; url=https://start.grahamhagenah.com/?reddit">
 <link rel="canonical" href="https://start.grahamhagenah.com/">
 <style>html { background: #0e1113; color: #ffffff80; font: 14px -apple-system, sans-serif; } a { color: inherit; }</style>
 </head>
